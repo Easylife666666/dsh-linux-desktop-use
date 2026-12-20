@@ -14,16 +14,16 @@ Linux 桌面操作闭环：**检查环境 → 截图 → 判断 → 预览确认
 
 先调用 `linux_environment`。
 
-它检查：当前会话类型（Wayland/X11/TTY）与显示变量、`drmtap-screenshot`、`ydotool`、`ydotoold` socket、`ffmpeg`、当前用户组、实际截图，以及在 KDE KWin 会话中 ydotool 虚拟鼠标的指针加速设置。
+它检查：当前会话类型（Wayland/X11/TTY）与显示变量、`drmtap-screenshot`、`ydotool`、`ydotoold` socket、`ffmpeg`、当前用户组、实际截图，以及 ydotool 虚拟鼠标的指针加速设置（KDE KWin 走 D-Bus，X11 走 xinput）。
 
 判定规则：
 
 - `ok: false`：停止操作，把 `error` 中缺少的组件和路径原样告诉用户。不要擅自安装软件或修改系统。
 - `pointerAcceleration.state` 为 `adaptive` 且 `canChange: true`：
-  1. 先向用户说明：为了提高相对定位精度，需要把 `ydotoold virtual device` 的指针加速切换为 `flat` profile；这只影响合成输入设备，不影响物理鼠标，并且会被 KDE 保存。
+  1. 先向用户说明：为了提高相对定位精度，需要把 `ydotoold virtual device` 的指针加速切换为 `flat` profile；这只影响合成输入设备，不影响物理鼠标。KDE KWin 会保存该设置；X11（xinput）的设置只在当前 X 会话内生效，重启 Xorg 或重建虚拟设备后可能恢复。
   2. **明确征得用户同意后**，才可调用 `linux_pointer_acceleration`，参数 `profile: "flat"`。
   3. 用户拒绝或没有明确同意时，不要调用该工具，保持原设置，并告知用户定位可能不精确。
-- `pointerAcceleration.state` 为 `unsupported` 或 `unknown`：说明当前会话（例如非 KDE KWin 的 Wayland、X11 或 TTY）无法检测或切换该设置；可以继续截图和输入，但定位精度可能有限，不要声称已经关闭了加速。
+- `pointerAcceleration.state` 为 `unsupported` 或 `unknown`：说明当前会话（例如没有 KWin D-Bus 的其他 Wayland 合成器、没有安装 `xinput` 或设备不提供 libinput 属性的 X11、TTY）无法检测或切换该设置；可以继续截图和输入，但定位精度可能有限，不要声称已经关闭了加速。
 - `ok: true` 但加速不是 flat：截图和预览仍可使用；输入前按上面的同意流程处理。
 
 不要为了“省事”自动切换用户设置。`linux_pointer_acceleration` 只能在用户明确同意后调用。
@@ -39,7 +39,7 @@ Linux 桌面操作闭环：**检查环境 → 截图 → 判断 → 预览确认
 - `linux_type`：输入文本；纯 ASCII 最稳，其他字符可能依赖键盘布局。
 - `linux_key`：按键或组合键，如 `ctrl+l`、`Return`、`Escape`、`Tab`、`ctrl+shift+s`、`Page_Up`。
 - `linux_scroll`：在当前位置上下滚动滚轮。
-- `linux_pointer_acceleration`：在用户明确同意后切换 KDE KWin 中 ydotool 虚拟设备的 flat/adaptive 加速档。
+- `linux_pointer_acceleration`：在用户明确同意后切换 ydotool 虚拟设备的 flat/adaptive 加速档（KDE KWin 走 D-Bus，X11 走 xinput）。
 
 ## 操作循环
 
@@ -60,7 +60,7 @@ Linux 桌面操作闭环：**检查环境 → 截图 → 判断 → 预览确认
 ## 不同会话的注意事项
 
 - **Wayland**：`drmtap-screenshot` 直接抓 DRM 画面，不需要 PipeWire 或桌面授权弹窗。只有 KDE KWin 能通过 D-Bus 切换 ydotool 虚拟设备的加速档。
-- **X11**：本插件同样用 DRM 截图和 uinput 输入，不依赖 `DISPLAY`。X11 的指针加速和缩放会影响相对定位精度，坐标不准时先用 `linux_preview` 确认。
+- **X11**：本插件同样用 DRM 截图和 uinput 输入，不依赖 `DISPLAY`。如果本机安装了 `xinput` 且设备由 libinput 管理，可用 `linux_pointer_acceleration` 把虚拟设备切到 flat；`xinput` 本身需要 `DISPLAY`。没有 xinput 或属性不可用时，坐标不准先用 `linux_preview` 确认。
 - **TTY**：没有图形窗口时，`linux_type`/`linux_key` 可用于终端输入，`linux_screenshot` 可抓取当前 DRM 显示；鼠标移动/点击/拖拽取决于该系统是否有指针设备，可能无效果。切换 VT 或改变分辨率后必须重新截图。
 - 一个部署中只启用一个 computer-use provider。使用本插件时不要再同时启用 `dsh-x11-desktop-use` 或旧的 `dsh-wayland-desktop-use`。
 
@@ -68,6 +68,7 @@ Linux 桌面操作闭环：**检查环境 → 截图 → 判断 → 预览确认
 
 - 当前截图只取第一个活动显示；多显示器选择和 HiDPI 缩放尚未完整处理。不要把这个工具用于未验证的多屏/缩放坐标推断。
 - 指针定位依赖相对移动。用户拒绝把 ydotool 虚拟设备切到 flat 时，或会话使用其他加速机制时，坐标可能偏离目标。
+- X11 的 libinput 加速档是运行时设置，不会持久化；X 会话重启或虚拟设备重建后需要重新切换。
 - 键盘输入受键盘布局限制；优先用 `linux_type` 输入文本，快捷键用 `linux_key` 的常见名称。
 - 如果截图全黑、缺少命令、helper 权限错误或 ydotool 无法连接，先停止并报告具体错误；不要在错误环境里反复点击。
 

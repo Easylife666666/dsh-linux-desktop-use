@@ -11,7 +11,7 @@
 - 通过 FFmpeg 转 PNG、裁剪和合成预览十字准星
 - 通过 ydotool 注入键盘和鼠标输入，在 uinput 层生效
 - 无副作用的坐标预览工具，不移动指针、不点击
-- 在用户明确同意后，切换 KDE KWin 中 ydotoold 虚拟鼠标的指针加速档
+- 在用户明确同意后，切换 ydotoold 虚拟鼠标的指针加速档（Wayland 下 KDE KWin 走 D-Bus，X11 走 xinput）
 
 本插件不绑定显示服务器协议。由于截图走 DRM/KMS、输入走 uinput，同一套工具
 可以在 Wayland（包括 KDE Plasma 和其他合成器）、X11 以及 TTY 控制台上工作，
@@ -51,7 +51,7 @@ provider。
 - 安装 FFmpeg（插件用它转 PNG 和合成预览）
 
 本插件不硬编码 `/usr/bin` 或其他安装前缀，而是从 `PATH` 查找
-`drmtap-screenshot`、`ydotool` 和 `ffmpeg`。
+`drmtap-screenshot`、`ydotool`、`ffmpeg` 和（X11 下的）`xinput`。
 
 ### 2. 安装 ydotool 和它的 daemon
 
@@ -86,7 +86,20 @@ systemctl --user is-active ydotoold.service
 插件还需要截图 CLI 和 FFmpeg。CLI 自身不依赖 FFmpeg，但插件用 FFmpeg
 生成 PNG 和预览。
 
-### 3. 安装本 bundle
+### 3. 安装 xinput（X11 指针加速控制，可选）
+
+在 X11 下，`linux_pointer_acceleration` 使用 `xinput` 命令切换 ydotool 虚拟
+指针设备的 libinput 加速档，而不是修改全局指针加速。安装它，并确保
+`DISPLAY` 指向当前 X11 会话：
+
+```bash
+sudo apt install xinput
+```
+
+没有 `xinput` 时，截图、预览、键盘输入和点击仍然可用，但 X11 上的指针
+加速工具会返回 `unsupported`，按坐标定位可能受 X11 加速设置影响。
+
+### 4. 安装本 bundle
 
 在 DSH Web UI 里打开 **插件**（Plugins）→ **添加插件**（Add plugin），
 加入这个 bundle：
@@ -101,7 +114,7 @@ systemctl --user is-active ydotoold.service
 
 | 工具 | 用途 |
 | --- | --- |
-| `linux_environment` | 检查会话类型、命令、用户组、截图、daemon、屏幕尺寸和 KWin 指针加速 |
+| `linux_environment` | 检查会话类型、命令、用户组、截图、daemon、屏幕尺寸和指针加速 |
 | `linux_screenshot` | 抓取全屏或屏幕像素区域，返回 PNG 附件 |
 | `linux_preview` | 裁剪猜测坐标附近区域并画红色准星；不移动指针、不点击 |
 | `linux_move` | 移动指针到屏幕坐标 |
@@ -110,14 +123,16 @@ systemctl --user is-active ydotoold.service
 | `linux_type` | 输入文本 |
 | `linux_key` | 发送按键或组合键，如 `ctrl+l`、`Return`、`ctrl+shift+s` |
 | `linux_scroll` | 在当前位置上下滚动 |
-| `linux_pointer_acceleration` | 仅在用户明确同意后，切换 ydotoold 虚拟鼠标的 flat/adaptive 档 |
+| `linux_pointer_acceleration` | 仅在用户明确同意后，切换 ydotoold 虚拟鼠标的 flat/adaptive 档（Wayland 下 KDE KWin 走 D-Bus，X11 走 xinput） |
 
 ## 不同会话的行为
 
 - **Wayland**：直接通过 DRM/KMS 抓取画面，不需要 PipeWire 或桌面授权弹窗。
   非 KDE KWin 的合成器会把指针加速报告为 `unsupported`；预览和输入仍可用。
-- **X11**：截图和输入不依赖 X server。X11 的指针加速和缩放仍可能影响相对
-  定位，需要时先用 `linux_preview` 确认坐标。
+- **X11**：截图和输入不依赖 X server。如果安装了 `xinput` 且虚拟设备由
+  libinput 管理，可以用 `linux_pointer_acceleration` 将其加速档切换为 flat；
+  `xinput` 本身需要 `DISPLAY`。否则 X11 的指针加速和缩放仍可能影响相对定位，
+  需要时先用 `linux_preview` 确认坐标。
 - **TTY**：键盘输入和截图在 DRM 控制台上可用；鼠标操作取决于控制台是否有
   指针设备，可能没有效果。切换 VT 或改变分辨率后要重新截图。
 - 同一部署只能启用一个 computer-use provider；不要混用 `linux_*` 和
@@ -126,8 +141,7 @@ systemctl --user is-active ydotoold.service
 ## 指针加速与用户同意
 
 精确的绝对定位通过相对移动实现：先把指针推到左上角，再移动目标偏移。
-要让这个动作保持 1:1，KWin 中的 ydotoold 虚拟鼠标需要使用 `flat`
-加速档。
+要让这个动作保持 1:1，ydotoold 虚拟鼠标需要使用 `flat` 加速档。
 
 `linux_environment` 会报告当前状态：
 
@@ -147,11 +161,21 @@ systemctl --user is-active ydotoold.service
 linux_pointer_acceleration({ "profile": "flat" })
 ```
 
-这个操作只影响 ydotool 的合成输入设备，不影响物理鼠标；KWin 会保存
-该设置。如果用户拒绝，则保持原设置，并提示相对定位可能不够精确。
+这个操作只影响 ydotool 的合成输入设备，不影响物理鼠标。如果用户拒绝，
+则保持原设置，并提示相对定位可能不够精确。
 
-当前实现只通过 KDE KWin 的 D-Bus 控制加速。其他 Wayland 合成器、X11 和
-TTY 会话会报告 `unsupported`；预览和输入可能仍然可用，但无法自动切换加速。
+插件按会话选择加速控制后端：
+
+- **KDE KWin（Wayland）**：使用 KWin 的 D-Bus 输入设备接口
+  （`pointerAccelerationProfileFlat` / `pointerAccelerationProfileAdaptive`）。
+  KWin 会把设置保存在 KDE 配置中。
+- **X11**：先用 `xinput list` 找到 `ydotoold virtual device` 的 slave pointer
+  （不能取键盘子设备），再读取和设置 `libinput Accel Profile Enabled`。值的
+  顺序为 adaptive、flat（可选 custom），插件保持设备原有的值数量。该设置只在
+  运行时生效，Xorg 重启或虚拟设备重建后可能恢复。
+- **其他会话**：没有 KWin D-Bus 的其他 Wayland 合成器、没有 `xinput` 或设备
+  不提供 libinput 属性的 X11，以及 TTY，会报告 `unsupported`；预览和输入可能
+  仍然可用，但无法自动切换加速。
 
 ## 限制
 
@@ -162,6 +186,8 @@ TTY 会话会报告 `unsupported`；预览和输入可能仍然可用，但无�
   `ydotool mousemove --absolute`。
 - 文本输入和键盘行为依赖当前键盘布局；非 ASCII 字符不保证可用。
 - 没有指针设备的 TTY 上，鼠标工具可能没有可见效果。
+- X11 上通过 `xinput` 设置的 libinput 加速档不会持久化；X 会话或虚拟设备
+  重建后可能需要重新切换到 flat。
 - 在 VMware/vmwgfx 虚拟机中，启用 3D 加速可能导致 DRM 抓取得到全黑帧。
   使用前请按 CLI 项目说明处理。
 
@@ -171,6 +197,7 @@ TTY 会话会报告 `unsupported`；预览和输入可能仍然可用，但无�
 
 - `drmtap-screenshot` 和 libdrmtap：MIT
 - ydotool：AGPL-3.0
+- `xinput`（可选，X11）：MIT
 - FFmpeg：根据构建可能是 LGPL-2.1-or-later 或 GPL
 
 分发二进制或组合组件前，请核对具体许可证和源码提供义务。
