@@ -1,11 +1,15 @@
 import { delay, requireExecutable, runFile } from './process.js'
 import { keyArguments, parseKeyCombination } from './keys.js'
+import { resolveActiveSession } from './session.js'
+import { x11Environments } from './x11.js'
 
 const YDOTOOL_HINT = 'install ydotool and ensure it is on PATH'
+const XDOTOOL_HINT = 'install xdotool to scroll on X11'
 const HOME_DELAY_MS = 100
 const CLICK_DELAY_MS = 80
 const DRAG_STEP_DELAY_MS = 12
 const MOVE_TIMEOUT_MS = 10000
+const XDOTOOL_TIMEOUT_MS = 10000
 
 const BUTTONS = {
   1: { click: '0xC0', down: '0x40', up: '0x80' },
@@ -123,7 +127,7 @@ export async function pressKey(name, signal) {
   ], { signal })
 }
 
-export async function scrollPointer(direction, amount, signal) {
+async function scrollWithYdotool(direction, amount, signal) {
   const signedAmount = direction === 'up' ? amount : -amount
   await ydotool([
     'mousemove',
@@ -131,4 +135,38 @@ export async function scrollPointer(direction, amount, signal) {
     '-x', '0',
     '-y', String(signedAmount),
   ], { signal })
+}
+
+async function scrollWithXdotool(session, direction, amount, signal) {
+  const xdotool = requireExecutable('xdotool', XDOTOOL_HINT)
+  const button = direction === 'up' ? '4' : '5'
+  let lastError = null
+  for (const env of x11Environments(session)) {
+    try {
+      await runFile(xdotool, ['click', '--repeat', String(amount), button], {
+        signal,
+        timeoutMs: XDOTOOL_TIMEOUT_MS,
+        env,
+      })
+      return
+    } catch (cause) {
+      lastError = cause
+    }
+  }
+  throw lastError ?? new Error('xdotool could not connect to the active X11 display')
+}
+
+export async function scrollPointer(direction, amount, signal, activeSession) {
+  const session = activeSession ?? await resolveActiveSession(signal)
+  if (session.sessionType === 'x11') {
+    if (!session.sameUser) {
+      throw new Error('the active X11 session belongs to another user; cannot scroll it with xdotool')
+    }
+    if (session.display === '') {
+      throw new Error('the active X11 session did not report a DISPLAY')
+    }
+    await scrollWithXdotool(session, direction, amount, signal)
+    return
+  }
+  await scrollWithYdotool(direction, amount, signal)
 }

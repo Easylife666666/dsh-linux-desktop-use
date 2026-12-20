@@ -5,8 +5,9 @@
 A DSH plugin for operating **Linux desktops and TTY consoles**. It captures the
 DRM/KMS framebuffer through
 [`drmtap-screenshot`](https://github.com/Easylife666666/drmtap-screenshot) and
-injects keyboard and mouse input through `ydotool`, so the same tools work on
-Wayland, X11, and text consoles without depending on a display server.
+injects keyboard and mouse input through `ydotool` (X11 scrolling uses
+`xdotool`), so the same tools work on Wayland, X11, and text consoles; capture
+does not depend on a display server.
 
 **Covers every Linux scenario: one plugin works on both Wayland/X11 graphical
 desktops and TTY consoles.** Note: to use this full-scenario mode, DSH itself
@@ -24,9 +25,10 @@ must be running in a TTY environment.
 > If you find these operations difficult, you can ask your agent to implement
 > them for you.
 
-Install `drmtap-screenshot`, `ydotool` (with `ydotoold`), and `ffmpeg`. For X11
-pointer-acceleration control, install `xinput` as well. See the
-[guide](doc/guide.md#prerequisites) for full setup instructions.
+Install `drmtap-screenshot`, `ydotool` (with `ydotoold`), and `ffmpeg`. On X11,
+scrolling also requires `xdotool`; for X11 pointer-acceleration control, install
+`xinput` as well. See the [guide](doc/guide.md#prerequisites) for full setup
+instructions.
 
 Then add this directory as a bundle in DSH: **Plugins** > **Add plugin**.
 
@@ -57,7 +59,7 @@ only X11 `xinput` and KDE KWin, so GNOME users need to turn this off manually.
 | `linux_drag` | Press, move in steps, and release; guarantee a release attempt on failure |
 | `linux_type` | Type text |
 | `linux_key` | Send a key or combination such as `ctrl+l`, `Return`, or `ctrl+shift+s` |
-| `linux_scroll` | Scroll up or down at the current pointer |
+| `linux_scroll` | Scroll up or down at the current pointer (X11 uses `xdotool`; Wayland/TTY uses `ydotool`) |
 | `linux_pointer_acceleration` | Switch the ydotoold virtual mouse between flat and adaptive profiles (KWin D-Bus on Wayland, xinput on X11), only after explicit user consent |
 
 ## Compatibility

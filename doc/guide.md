@@ -2,9 +2,9 @@
 
 [中文](guide.zh.md) | [README](../README.en.md)
 
-This guide covers prerequisites, installation, active-session detection, pointer
-acceleration, limits, and licenses. The tool list is in the
-[README](../README.en.md#tools).
+This guide covers prerequisites, installation, active-session detection,
+pointer/scroll input, pointer acceleration, limits, and licenses. The tool list
+is in the [README](../README.en.md#tools).
 
 ## Prerequisites
 
@@ -24,8 +24,8 @@ That project's README contains the system setup for:
 - FFmpeg, which is used for PNG conversion and preview composition
 
 The plugin intentionally does not hardcode `/usr/bin` or any other install
-prefix. It finds `drmtap-screenshot`, `ydotool`, `ffmpeg`, and (on X11)
-`xinput` through `PATH`.
+prefix. It finds `drmtap-screenshot`, `ydotool`, `ffmpeg`, `xdotool`, and (on
+X11) `xinput` through `PATH`.
 
 ### 2. Install ydotool and its daemon
 
@@ -60,7 +60,16 @@ normal user-session supervisor instead.
 The CLI and ffmpeg are also required by this plugin. The CLI itself does not
 need FFmpeg, but the plugin uses FFmpeg for PNG output and previews.
 
-### 3. Install xinput for X11 pointer acceleration (optional)
+### 3. Install xdotool for X11 scrolling and xinput for X11 pointer acceleration (optional)
+
+On X11, `linux_scroll` uses `xdotool` to inject wheel events; Wayland and TTY
+continue to use `ydotool`. The plugin resolves the active X11 session through
+systemd-logind and passes its `DISPLAY` and Xauthority to the child process; the
+active X11 session must belong to the current user. Install `xdotool`:
+
+```bash
+sudo apt install xdotool
+```
 
 On X11, `linux_pointer_acceleration` uses the `xinput` command to set the
 libinput acceleration profile of the ydotoold virtual pointer instead of
@@ -73,9 +82,10 @@ the same user. Install `xinput`:
 sudo apt install xinput
 ```
 
-Without `xinput`, capture, preview, keyboard input, and clicks still work, but
-the pointer acceleration tool reports `unsupported` on X11 and coordinate
-positioning may be affected by the X11 acceleration profile.
+Without `xdotool`, `linux_scroll` reports an error on X11. Without `xinput`,
+capture, preview, keyboard input, and clicks still work, but the pointer
+acceleration tool reports `unsupported` on X11 and coordinate positioning may be
+affected by the X11 acceleration profile.
 
 ### 4. systemd-logind for active-session detection (recommended)
 
@@ -121,12 +131,14 @@ profile to choose exactly one provider.
   permission prompt is needed. Wayland compositors other than KDE KWin report
   the pointer acceleration setting as `unsupported`; preview and input still
   work.
-- **X11**: capture and input are independent of the X server. If `xinput` is
+- **X11**: capture, keyboard input, and ydotool pointer operations are
+  independent of the X server; `linux_scroll` uses `xdotool`, so the current
+  user must be able to connect to the active X11 session. If `xinput` is
   installed and the virtual device is managed by libinput,
   `linux_pointer_acceleration` can switch its acceleration profile to flat.
   The plugin passes the active X11 session's `DISPLAY` and Xauthority to
-  `xinput`, so the DSH process does not need its own X11 environment.
-  Otherwise X11 acceleration and scaling can still affect relative
+  `xdotool` and `xinput`, so the DSH process does not need its own X11
+  environment. Otherwise X11 acceleration and scaling can still affect relative
   positioning; verify coordinates with `linux_preview` when needed.
 - **TTY**: keyboard input and screenshots work on the DRM console. Mouse
   operations depend on whether the console has a pointer device and may have
@@ -201,6 +213,9 @@ The plugin selects the acceleration backend by session:
   different TTY.
 - X11 pointer-acceleration control requires the active X11 session to belong to
   the current user and to have an accessible Xauthority file.
+- X11 `linux_scroll` requires `xdotool` and an X11 session the current user can
+  connect to; without `xdotool` it fails with an error, and another user's X11
+  session cannot use this scroll fallback.
 - On a VMware/vmwgfx guest, an enabled 3D acceleration path can make DRM
   capture return a black frame. Configure libdrmtap/VMware as described by the
   CLI project before using this plugin.
@@ -212,6 +227,7 @@ not bundle their source code:
 
 - `drmtap-screenshot` and libdrmtap: MIT
 - ydotool: AGPL-3.0
+- `xdotool` (X11 scrolling): BSD-3-Clause
 - `xinput` (optional, X11): MIT
 - systemd `loginctl` (optional, session detection): LGPL-2.1-or-later
 - FFmpeg: LGPL-2.1-or-later or GPL depending on the build

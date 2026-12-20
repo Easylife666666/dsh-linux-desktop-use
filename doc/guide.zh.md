@@ -2,8 +2,8 @@
 
 [English](guide.md) | [README](../README.md)
 
-本指南说明前置条件、安装、活动会话检测、指针加速、限制和许可证。工具列表见
-[README](../README.md#工具)。
+本指南说明前置条件、安装、活动会话检测、指针与滚动输入、指针加速、限制和
+许可证。工具列表见 [README](../README.md#工具)。
 
 ## 前置条件
 
@@ -22,7 +22,7 @@
 - 安装 FFmpeg（插件用它转 PNG 和合成预览）
 
 本插件不硬编码 `/usr/bin` 或其他安装前缀，而是从 `PATH` 查找
-`drmtap-screenshot`、`ydotool`、`ffmpeg` 和（X11 下的）`xinput`。
+`drmtap-screenshot`、`ydotool`、`ffmpeg`、`xdotool` 和（X11 下的）`xinput`。
 
 ### 2. 安装 ydotool 和它的 daemon
 
@@ -57,7 +57,16 @@ systemctl --user is-active ydotoold.service
 插件还需要截图 CLI 和 FFmpeg。CLI 自身不依赖 FFmpeg，但插件用 FFmpeg
 生成 PNG 和预览。
 
-### 3. 安装 xinput（X11 指针加速控制，可选）
+### 3. 安装 xdotool（X11 滚轮）和 xinput（X11 指针加速，可选）
+
+X11 下，`linux_scroll` 使用 `xdotool` 注入滚轮事件；Wayland 和 TTY 仍使用
+`ydotool`。插件会通过 systemd-logind 找到当前活动 X11 会话，并把它的
+`DISPLAY` 和 Xauthority 传给子进程；活动 X11 会话必须属于当前用户。安装
+`xdotool`：
+
+```bash
+sudo apt install xdotool
+```
 
 在 X11 下，`linux_pointer_acceleration` 使用 `xinput` 命令切换 ydotool 虚拟
 指针设备的 libinput 加速档，而不是修改全局指针加速。systemd-logind 可用时，
@@ -69,8 +78,9 @@ systemctl --user is-active ydotoold.service
 sudo apt install xinput
 ```
 
-没有 `xinput` 时，截图、预览、键盘输入和点击仍然可用，但 X11 上的指针
-加速工具会返回 `unsupported`，按坐标定位可能受 X11 加速设置影响。
+没有 `xdotool` 时，X11 上的 `linux_scroll` 会报错。没有 `xinput` 时，截图、
+预览、键盘输入和点击仍然可用，但 X11 上的指针加速工具会返回
+`unsupported`，按坐标定位可能受 X11 加速设置影响。
 
 ### 4. systemd-logind（活动会话检测，推荐）
 
@@ -109,11 +119,13 @@ provider。
   进程环境。因此 DSH 可以运行在 tty2，同时控制另一个 VT 上的 XFCE 或 KDE。
 - **Wayland**：直接通过 DRM/KMS 抓取画面，不需要 PipeWire 或桌面授权弹窗。
   非 KDE KWin 的合成器会把指针加速报告为 `unsupported`；预览和输入仍可用。
-- **X11**：截图和输入不依赖 X server。如果安装了 `xinput` 且虚拟设备由
-  libinput 管理，可以用 `linux_pointer_acceleration` 将其加速档切换为 flat；
-  插件会把当前 X11 会话的 `DISPLAY` 和 Xauthority 传给 `xinput` 子进程，
-  不要求 DSH 进程本身带有 X11 环境。否则 X11 的指针加速和缩放仍可能影响
-  相对定位，需要时先用 `linux_preview` 确认坐标。
+- **X11**：截图、键盘和 ydotool 指针操作不依赖 X server；`linux_scroll`
+  通过 `xdotool` 注入，因此需要当前用户能够连接活动 X11 会话。如果安装了
+  `xinput` 且虚拟设备由 libinput 管理，可以用 `linux_pointer_acceleration`
+  将其加速档切换为 flat；插件会把当前 X11 会话的 `DISPLAY` 和 Xauthority
+  传给 `xdotool` 和 `xinput` 子进程，不要求 DSH 进程本身带有 X11 环境。
+  否则 X11 的指针加速和缩放仍可能影响相对定位，需要时先用 `linux_preview`
+  确认坐标。
 - **TTY**：键盘输入和截图在 DRM 控制台上可用；鼠标操作取决于控制台是否有
   指针设备，可能没有效果。切换 VT 或改变分辨率后要重新截图。
 - 同一部署只能启用一个 computer-use provider；不要混用 `linux_*` 和
@@ -174,6 +186,8 @@ linux_pointer_acceleration({ "profile": "flat" })
   当 DSH 运行在另一个 TTY 时可能误判当前桌面。
 - X11 指针加速控制要求当前活动的 X11 会话属于当前用户，并且有可访问的
   Xauthority 文件。
+- X11 的 `linux_scroll` 依赖 `xdotool` 和当前用户可连接的 X11 会话；缺少
+  `xdotool` 时会直接报错，属于其他用户的 X11 会话无法使用该滚轮回退。
 - 在 VMware/vmwgfx 虚拟机中，启用 3D 加速可能导致 DRM 抓取得到全黑帧。
   使用前请按 CLI 项目说明处理。
 
@@ -183,6 +197,7 @@ linux_pointer_acceleration({ "profile": "flat" })
 
 - `drmtap-screenshot` 和 libdrmtap：MIT
 - ydotool：AGPL-3.0
+- `xdotool`（X11 滚轮）：BSD-3-Clause
 - `xinput`（可选，X11）：MIT
 - systemd `loginctl`（可选，会话检测）：LGPL-2.1-or-later
 - FFmpeg：根据构建可能是 LGPL-2.1-or-later 或 GPL

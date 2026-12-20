@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Linux 桌面操作",
-    "description": "在任意 Linux 桌面或 TTY 下使用的工具：用 drmtap-screenshot 截图、ydotool 控制键鼠，附带 Linux 技能。"
+    "description": "在任意 Linux 桌面或 TTY 下使用的工具：用 drmtap-screenshot 截图、ydotool 控制键鼠，X11 滚轮使用 xdotool 回退，附带 Linux 技能。"
   }
 }

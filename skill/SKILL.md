@@ -1,6 +1,6 @@
 ---
 name: linux-desktop-use
-description: 在 Linux 桌面或 TTY（Wayland、X11、控制台）用 drmtap-screenshot 抓取 DRM 画面、用 FFmpeg 做预览、用 ydotool 注入键鼠，完成任意 GUI 或终端操作。优先使用 linux_* 工具；不依赖 Wayland，也不需要 x11_* 或 xdotool。
+description: 在 Linux 桌面或 TTY（Wayland、X11、控制台）用 drmtap-screenshot 抓取 DRM 画面、用 FFmpeg 做预览、用 ydotool 注入输入（X11 滚轮使用 xdotool），完成任意 GUI 或终端操作。优先使用 linux_* 工具；不依赖 Wayland，也不需要 x11_* 工具。
 whenToUse: 需要观察或操作 Linux 图形桌面（Wayland、X11）或 TTY 控制台（截图、预览、点击、拖拽、输入、快捷键、滚轮）时加载。
 ---
 
@@ -8,7 +8,10 @@ whenToUse: 需要观察或操作 Linux 图形桌面（Wayland、X11）或 TTY �
 
 Linux 桌面操作闭环：**检查环境 → 截图 → 判断 → 预览确认 → 操作 → 再截图验证**。不绑定具体应用，以当前屏幕内容为准。
 
-这个插件不依赖显示服务器协议：通过 `drmtap-screenshot` 在 DRM/KMS 层抓取画面，通过 `ydotool` 的 uinput 设备注入输入，因此在 Wayland、X11 和 TTY 控制台下都可以工作。不需要 Wayland，也不要使用 `x11_*` 工具或 `xdotool` 作为替代。
+这个插件主要通过 `drmtap-screenshot` 在 DRM/KMS 层抓取画面，通过 `ydotool`
+的 uinput 设备注入输入；X11 下的滚轮由插件内部调用 `xdotool` 注入，因此
+Wayland、X11 和 TTY 控制台都可以工作。不要使用 `x11_*` 工具，也不要绕过
+本插件直接用 `xdotool` 替代其他操作。
 
 ## 第一步：检查环境
 
@@ -28,6 +31,9 @@ Linux 桌面操作闭环：**检查环境 → 截图 → 判断 → 预览确认
 
 不要为了“省事”自动切换用户设置。`linux_pointer_acceleration` 只能在用户明确同意后调用。
 
+在 X11 会话中使用 `linux_scroll` 需要系统安装 `xdotool`；缺少时该工具会
+报错，不要改用其他工具绕过。
+
 ## 工具
 
 - `linux_environment`：环境、会话类型与屏幕尺寸检查。
@@ -38,7 +44,7 @@ Linux 桌面操作闭环：**检查环境 → 截图 → 判断 → 预览确认
 - `linux_drag`：从起点按下、分步移动到终点、松开；`button` 同上，`steps` 默认 10。
 - `linux_type`：输入文本；纯 ASCII 最稳，其他字符可能依赖键盘布局。
 - `linux_key`：按键或组合键，如 `ctrl+l`、`Return`、`Escape`、`Tab`、`ctrl+shift+s`、`Page_Up`。
-- `linux_scroll`：在当前位置上下滚动滚轮。
+- `linux_scroll`：在当前位置上下滚动滚轮（X11 由插件调用 `xdotool`，Wayland/TTY 用 `ydotool`）。
 - `linux_pointer_acceleration`：在用户明确同意后切换 ydotool 虚拟设备的 flat/adaptive 加速档（KDE KWin 走 D-Bus，X11 走 xinput）。
 
 ## 操作循环
@@ -60,7 +66,7 @@ Linux 桌面操作闭环：**检查环境 → 截图 → 判断 → 预览确认
 ## 不同会话的注意事项
 
 - **Wayland**：`drmtap-screenshot` 直接抓 DRM 画面，不需要 PipeWire 或桌面授权弹窗。只有 KDE KWin 能通过 D-Bus 切换 ydotool 虚拟设备的加速档。
-- **X11**：本插件同样用 DRM 截图和 uinput 输入，不依赖 `DISPLAY`。插件会通过 logind 找到活动的 X11 会话，并把该会话的 `DISPLAY` 和 Xauthority 传给 `xinput`；活动 X11 会话必须属于当前用户。如果本机安装了 `xinput` 且设备由 libinput 管理，可用 `linux_pointer_acceleration` 把虚拟设备切到 flat。没有 xinput 或属性不可用时，坐标不准先用 `linux_preview` 确认。
+- **X11**：截图、键盘和 ydotool 指针操作不依赖 X server；`linux_scroll` 由插件内部调用 `xdotool`，需要系统安装 `xdotool`，并且当前用户能够连接活动 X11 会话。插件会通过 logind 找到活动的 X11 会话，并把该会话的 `DISPLAY` 和 Xauthority 传给 `xdotool` 和 `xinput`；活动 X11 会话必须属于当前用户。如果本机安装了 `xinput` 且设备由 libinput 管理，可用 `linux_pointer_acceleration` 把虚拟设备切到 flat。没有 `xdotool` 时滚轮会报错；没有 `xinput` 或属性不可用时，坐标不准先用 `linux_preview` 确认。
 - **TTY**：没有图形窗口时，`linux_type`/`linux_key` 可用于终端输入，`linux_screenshot` 可抓取当前 DRM 显示；鼠标移动/点击/拖拽取决于该系统是否有指针设备，可能无效果。切换 VT 或改变分辨率后必须重新截图。
 - 一个部署中只启用一个 computer-use provider。使用本插件时不要再同时启用 `dsh-x11-desktop-use` 或旧的 `dsh-wayland-desktop-use`。
 
@@ -69,9 +75,10 @@ Linux 桌面操作闭环：**检查环境 → 截图 → 判断 → 预览确认
 - 当前截图只取第一个活动显示；多显示器选择和 HiDPI 缩放尚未完整处理。不要把这个工具用于未验证的多屏/缩放坐标推断。
 - 指针定位依赖相对移动。用户拒绝把 ydotool 虚拟设备切到 flat 时，或会话使用其他加速机制时，坐标可能偏离目标。
 - X11 的 libinput 加速档是运行时设置，不会持久化；X 会话重启或虚拟设备重建后需要重新切换。
+- X11 的 `linux_scroll` 依赖 `xdotool` 和当前用户可连接的 X11 会话；缺少 `xdotool` 时滚轮会报错。
 - 如果 systemd-logind 或 `loginctl` 不可用，活动会话检测会回退到 DSH 进程环境；DSH 运行在另一个 TTY 时可能误判当前桌面。
 - 键盘输入受键盘布局限制；优先用 `linux_type` 输入文本，快捷键用 `linux_key` 的常见名称。
-- 如果截图全黑、缺少命令、helper 权限错误或 ydotool 无法连接，先停止并报告具体错误；不要在错误环境里反复点击。
+- 如果截图全黑、缺少命令（包括 X11 的 `xdotool`）、helper 权限错误或 ydotool 无法连接，先停止并报告具体错误；不要在错误环境里反复点击。
 
 ## 安全与验证
 

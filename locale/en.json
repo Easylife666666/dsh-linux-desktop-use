@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Linux Desktop Use",
-    "description": "Linux desktop and TTY tools using drmtap-screenshot screenshots and ydotool input, with a bundled Linux skill."
+    "description": "Linux desktop and TTY tools using drmtap-screenshot screenshots, ydotool input, and xdotool as an X11 scroll fallback, with a bundled Linux skill."
   }
 }

@@ -555,7 +555,7 @@ export function apply(ctx) {
 
   ctx.tools.register({
     name: 'linux_scroll',
-    description: 'Scroll the desktop at the current pointer position. direction is up or down; amount is the number of wheel steps.',
+    description: 'Scroll the desktop at the current pointer position. direction is up or down; amount is the number of wheel steps. On X11 this uses xdotool, which must be installed; on Wayland and TTY it uses ydotool.',
     parameters: {
       type: 'object',
       additionalProperties: false,

@@ -2,7 +2,7 @@
   "name": "@local/linux-desktop-use",
   "version": "0.1.0",
   "private": true,
-  "description": "Linux desktop and TTY tools using drmtap-screenshot, ffmpeg, and ydotool with a bundled skill.",
+  "description": "Linux desktop and TTY tools using drmtap-screenshot, ffmpeg, ydotool, and xdotool (X11 scrolling) with a bundled skill.",
   "license": "MIT",
   "author": "Easylife666666",
   "type": "module",

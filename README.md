@@ -4,8 +4,9 @@
 
 一个用于操作 **Linux 桌面和 TTY 控制台** 的 DSH 插件。它通过
 [`drmtap-screenshot`](https://github.com/Easylife666666/drmtap-screenshot)
-抓取 DRM/KMS 帧缓冲，通过 `ydotool` 注入键盘和鼠标输入，因此同一套工具
-可以在 Wayland、X11 和文本控制台上工作，不依赖显示服务器。
+抓取 DRM/KMS 帧缓冲，通过 `ydotool` 注入键盘和鼠标输入，X11 的滚轮由
+`xdotool` 注入；因此同一套工具可以在 Wayland、X11 和文本控制台上工作，
+截图不依赖显示服务器。
 
 **覆盖 Linux 全场景：同一套插件同时支持 Wayland/X11 图形桌面和 TTY 控制台。**
 备注：若要实现这种全场景操作，需要让 DSH 本身在 TTY 环境下运行。
@@ -19,8 +20,8 @@
 
 > 如果你觉得这些操作比较困难，可以让你的 Agent 帮你实现。
 
-安装 `drmtap-screenshot`、`ydotool`（含 `ydotoold`）和 `ffmpeg`；如需控制
-X11 指针加速，再安装 `xinput`。完整安装步骤见
+安装 `drmtap-screenshot`、`ydotool`（含 `ydotoold`）和 `ffmpeg`；X11 下滚动
+还需要 `xdotool`，如需控制 X11 指针加速再安装 `xinput`。完整安装步骤见
 [详细指南](doc/guide.zh.md#前置条件)。
 
 然后在 DSH 中把本目录添加为 bundle：**插件** → **添加插件**。
@@ -51,7 +52,7 @@ Acceleration）。本插件通过“先把指针推到左上角，再相对移�
 | `linux_drag` | 按下、分步移动、松开；失败时也会尝试松开 |
 | `linux_type` | 输入文本 |
 | `linux_key` | 发送按键或组合键，如 `ctrl+l`、`Return`、`ctrl+shift+s` |
-| `linux_scroll` | 在当前位置上下滚动 |
+| `linux_scroll` | 在当前位置上下滚动（X11 用 `xdotool`，Wayland/TTY 用 `ydotool`） |
 | `linux_pointer_acceleration` | 仅在用户明确同意后，切换 ydotoold 虚拟鼠标的 flat/adaptive 档（Wayland 下 KDE KWin 走 D-Bus，X11 走 xinput） |
 
 ## 兼容性
