@@ -7,6 +7,9 @@
 抓取 DRM/KMS 帧缓冲，通过 `ydotool` 注入键盘和鼠标输入，因此同一套工具
 可以在 Wayland、X11 和文本控制台上工作，不依赖显示服务器。
 
+**覆盖 Linux 全场景：同一套插件同时支持 Wayland/X11 图形桌面和 TTY 控制台。**
+备注：若要实现这种全场景操作，需要让 DSH 本身在 TTY 环境下运行。
+
 - 10 个 `linux_*` 工具：截图、坐标预览、指针、拖拽、键盘和滚轮输入
 - 通过前台 VT 和 systemd-logind 检测当前活动会话
 - 可选的指针加速控制：X11 用 `xinput`，Wayland 用 KDE KWin D-Bus

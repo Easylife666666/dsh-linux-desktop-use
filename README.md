@@ -8,6 +8,10 @@ DRM/KMS framebuffer through
 injects keyboard and mouse input through `ydotool`, so the same tools work on
 Wayland, X11, and text consoles without depending on a display server.
 
+**Covers every Linux scenario: one plugin works on both Wayland/X11 graphical
+desktops and TTY consoles.** Note: to use this full-scenario mode, DSH itself
+must be running in a TTY environment.
+
 - 10 `linux_*` tools for screenshots, coordinate preview, pointer, drag,
   keyboard, and scroll input
 - active-session detection through the foreground VT and systemd-logind
