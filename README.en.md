@@ -47,6 +47,13 @@ These are global GNOME settings, so changing them also affects other mice, not
 just the plugin's virtual mouse. Pointer-acceleration control currently supports
 only X11 `xinput` and KDE KWin, so GNOME users need to turn this off manually.
 
+## VMware users: disable 3D acceleration
+
+In a VMware virtual machine, turn off **3D acceleration** (Accelerate 3D
+graphics). With 3D acceleration enabled, DRM/KMS capture may produce black
+frames, making screenshots and visual tools unusable. Power-cycle the VM after
+changing this setting.
+
 ## Tools
 
 | Tool | Purpose |
@@ -64,8 +71,22 @@ only X11 `xinput` and KDE KWin, so GNOME users need to turn this off manually.
 
 ## Compatibility
 
-Tested only with the current DSH version, `0.3.0-rc.3`; other DSH versions have
-not been tested. See the [guide](doc/guide.md#compatibility) for details.
+Test environment:
+
+- OS: Debian 13.6 (trixie), Linux 6.12.101+deb13-amd64, x86_64
+- Virtualization: VMware (VMware SVGA II)
+- Desktop sessions: GNOME 48.7 (Wayland), KDE Plasma 6.3.6 (Wayland), XFCE
+  4.20.2 (X11), Openbox 3.6.1 (X11), TTY
+- Login manager and system services: LightDM 1.32.0, systemd 257.13
+- Display: single screen, 2230×1286
+- Runtime: DSH 0.3.0-rc.3, Node.js v26.5.0, DSH running on tty2
+
+The plugin is theoretically distribution-agnostic, but desktop environments,
+systemd-logind, or related tool behavior may differ slightly between
+distributions and require adjustments.
+
+Tested only with the DSH version above; other DSH versions have not been tested.
+See the [guide](doc/guide.md#compatibility) for details.
 
 ## Documentation
 

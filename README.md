@@ -40,6 +40,12 @@ Acceleration）。本插件通过“先把指针推到左上角，再相对移�
 虚拟鼠标。指针加速控制目前仅支持 X11 的 `xinput` 和 KDE KWin，GNOME 下
 需要手动关闭。
 
+## VMware 用户注意
+
+在 VMware 虚拟机中，请关闭 **3D 加速**（Accelerate 3D graphics）。开启 3D
+加速时，DRM/KMS 抓屏可能得到全黑帧，导致截图和依赖画面的功能不可用。
+修改该设置后需要重新启动虚拟机。
+
 ## 工具
 
 | 工具 | 用途 |
@@ -57,7 +63,19 @@ Acceleration）。本插件通过“先把指针推到左上角，再相对移�
 
 ## 兼容性
 
-仅在当前 DSH 版本 `0.3.0-rc.3` 上做了测试；其他 DSH 版本尚未测试。详见
+测试环境：
+
+- 系统：Debian 13.6（trixie），Linux 6.12.101+deb13-amd64，x86_64
+- 虚拟化：VMware（VMware SVGA II）
+- 桌面会话：GNOME 48.7（Wayland）、KDE Plasma 6.3.6（Wayland）、XFCE 4.20.2（X11）、Openbox 3.6.1（X11）、TTY
+- 登录管理与系统服务：LightDM 1.32.0、systemd 257.13
+- 显示：单屏 2230×1286
+- 运行环境：DSH 0.3.0-rc.3、Node.js v26.5.0，DSH 运行在 tty2
+
+理论上本插件支持任意 Linux 发行版，但不同发行版的桌面环境、
+systemd-logind 或相关工具行为可能略有差异，需要按实际情况调整。
+
+仅在上述 DSH 版本上做了测试；其他 DSH 版本尚未测试。详见
 [详细指南](doc/guide.zh.md#兼容性)。
 
 ## 文档
