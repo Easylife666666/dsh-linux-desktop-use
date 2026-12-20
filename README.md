@@ -25,6 +25,20 @@ X11 指针加速，再安装 `xinput`。完整安装步骤见
 
 然后在 DSH 中把本目录添加为 bundle：**插件** → **添加插件**。
 
+## GNOME 用户注意
+
+GNOME 默认开启左上角的**热区**（Hot Corner）和**鼠标加速**（Mouse
+Acceleration）。本插件通过“先把指针推到左上角，再相对移动”来定位坐标；
+这两项保持开启时，指针操作可能弹出**活动概览**（Activities Overview），或
+落到错误的位置。使用前请关闭：
+
+- **设置 → 多任务 → 热区**（Settings → Multitasking → Hot Corner）→ 关闭
+- **设置 → 鼠标和触摸板 → 鼠标加速**（Settings → Mouse & Touchpad → Mouse Acceleration）→ 关闭
+
+这两项是 GNOME 的全局设置，修改会影响所有鼠标，而不是只影响本插件的
+虚拟鼠标。指针加速控制目前仅支持 X11 的 `xinput` 和 KDE KWin，GNOME 下
+需要手动关闭。
+
 ## 工具
 
 | 工具 | 用途 |

@@ -30,6 +30,21 @@ pointer-acceleration control, install `xinput` as well. See the
 
 Then add this directory as a bundle in DSH: **Plugins** > **Add plugin**.
 
+## GNOME users: turn off these two settings
+
+GNOME enables the top-left **Hot Corner** and **Mouse Acceleration** by
+default. This plugin positions the pointer by pushing it to the top-left corner
+and then moving it relatively; with these settings enabled, pointer actions may
+open the Activities overview or land at the wrong coordinates. Before using
+pointer tools on GNOME, turn off:
+
+- **Settings → Multitasking → Hot Corner**
+- **Settings → Mouse & Touchpad → Mouse Acceleration**
+
+These are global GNOME settings, so changing them also affects other mice, not
+just the plugin's virtual mouse. Pointer-acceleration control currently supports
+only X11 `xinput` and KDE KWin, so GNOME users need to turn this off manually.
+
 ## Tools
 
 | Tool | Purpose |
