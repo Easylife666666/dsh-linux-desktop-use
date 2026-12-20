@@ -1,61 +1,55 @@
-# Linux Desktop Use
+# Linux 桌面操作
 
-[中文](README.zh.md)
+[English](README.en.md)
 
-A DSH plugin for operating **Linux desktops and TTY consoles**. It captures the
-DRM/KMS framebuffer through
-[`drmtap-screenshot`](https://github.com/Easylife666666/drmtap-screenshot) and
-injects keyboard and mouse input through `ydotool`, so the same tools work on
-Wayland, X11, and text consoles without depending on a display server.
+一个用于操作 **Linux 桌面和 TTY 控制台** 的 DSH 插件。它通过
+[`drmtap-screenshot`](https://github.com/Easylife666666/drmtap-screenshot)
+抓取 DRM/KMS 帧缓冲，通过 `ydotool` 注入键盘和鼠标输入，因此同一套工具
+可以在 Wayland、X11 和文本控制台上工作，不依赖显示服务器。
 
-**Covers every Linux scenario: one plugin works on both Wayland/X11 graphical
-desktops and TTY consoles.** Note: to use this full-scenario mode, DSH itself
-must be running in a TTY environment.
+**覆盖 Linux 全场景：同一套插件同时支持 Wayland/X11 图形桌面和 TTY 控制台。**
+备注：若要实现这种全场景操作，需要让 DSH 本身在 TTY 环境下运行。
 
-- 10 `linux_*` tools for screenshots, coordinate preview, pointer, drag,
-  keyboard, and scroll input
-- active-session detection through the foreground VT and systemd-logind
-- optional pointer-acceleration control through `xinput` (X11) or KDE KWin
-  D-Bus (Wayland)
-- no PipeWire, desktop portal, or Wayland compositor required for capture
+- 10 个 `linux_*` 工具：截图、坐标预览、指针、拖拽、键盘和滚轮输入
+- 通过前台 VT 和 systemd-logind 检测当前活动会话
+- 可选的指针加速控制：X11 用 `xinput`，Wayland 用 KDE KWin D-Bus
+- 抓屏不需要 PipeWire、桌面授权弹窗或 Wayland 合成器
 
-## Prerequisites
+## 前置条件
 
-> If you find these operations difficult, you can ask your agent to implement
-> them for you.
+> 如果你觉得这些操作比较困难，可以让你的 Agent 帮你实现。
 
-Install `drmtap-screenshot`, `ydotool` (with `ydotoold`), and `ffmpeg`. For X11
-pointer-acceleration control, install `xinput` as well. See the
-[guide](doc/guide.md#prerequisites) for full setup instructions.
+安装 `drmtap-screenshot`、`ydotool`（含 `ydotoold`）和 `ffmpeg`；如需控制
+X11 指针加速，再安装 `xinput`。完整安装步骤见
+[详细指南](doc/guide.zh.md#前置条件)。
 
-Then add this directory as a bundle in DSH: **Plugins** > **Add plugin**.
+然后在 DSH 中把本目录添加为 bundle：**插件** → **添加插件**。
 
-## Tools
+## 工具
 
-| Tool | Purpose |
+| 工具 | 用途 |
 | --- | --- |
-| `linux_environment` | Check the active session type, commands, groups, capture, daemon, screen size, and pointer acceleration |
-| `linux_screenshot` | Capture the screen or a screen-pixel region and return a PNG attachment |
-| `linux_preview` | Crop around a guessed point and draw a red crosshair; no pointer movement or click |
-| `linux_move` | Move the pointer to a screen coordinate |
-| `linux_click` | Click at a screen coordinate; button 1/2/3, optional repeat count |
-| `linux_drag` | Press, move in steps, and release; guarantee a release attempt on failure |
-| `linux_type` | Type text |
-| `linux_key` | Send a key or combination such as `ctrl+l`, `Return`, or `ctrl+shift+s` |
-| `linux_scroll` | Scroll up or down at the current pointer |
-| `linux_pointer_acceleration` | Switch the ydotoold virtual mouse between flat and adaptive profiles (KWin D-Bus on Wayland, xinput on X11), only after explicit user consent |
+| `linux_environment` | 检查活动会话类型、命令、用户组、截图、daemon、屏幕尺寸和指针加速 |
+| `linux_screenshot` | 抓取全屏或屏幕像素区域，返回 PNG 附件 |
+| `linux_preview` | 裁剪猜测坐标附近区域并画红色准星；不移动指针、不点击 |
+| `linux_move` | 移动指针到屏幕坐标 |
+| `linux_click` | 在屏幕坐标点击；按钮 1/2/3，可指定次数 |
+| `linux_drag` | 按下、分步移动、松开；失败时也会尝试松开 |
+| `linux_type` | 输入文本 |
+| `linux_key` | 发送按键或组合键，如 `ctrl+l`、`Return`、`ctrl+shift+s` |
+| `linux_scroll` | 在当前位置上下滚动 |
+| `linux_pointer_acceleration` | 仅在用户明确同意后，切换 ydotoold 虚拟鼠标的 flat/adaptive 档（Wayland 下 KDE KWin 走 D-Bus，X11 走 xinput） |
 
-## Compatibility
+## 兼容性
 
-Tested only with the current DSH version, `0.3.0-rc.3`; other DSH versions have
-not been tested. See the [guide](doc/guide.md#compatibility) for details.
+仅在当前 DSH 版本 `0.3.0-rc.3` 上做了测试；其他 DSH 版本尚未测试。详见
+[详细指南](doc/guide.zh.md#兼容性)。
 
-## Documentation
+## 文档
 
-- [English guide](doc/guide.md): full prerequisites, session detection, pointer acceleration, limits, and licenses
-- [Chinese guide](doc/guide.zh.md)
-- [Chinese README](README.zh.md)
+- [中文详细指南](doc/guide.zh.md)：完整的前置条件、会话检测、指针加速、限制和许可证说明
+- [English guide](doc/guide.md)
+- [English README](README.en.md)
 
-This project is the general-Linux successor to
-`dsh-wayland-desktop-use`, with tools renamed from `wayland_*` to `linux_*`.
-Licensed under [MIT](LICENSE).
+本项目是 `dsh-wayland-desktop-use` 的通用 Linux 后续版本，工具前缀由
+`wayland_*` 改为 `linux_*`。使用 [MIT](LICENSE) 许可证。

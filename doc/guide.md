@@ -1,10 +1,10 @@
 # Linux Desktop Use — Guide
 
-[中文](guide.zh.md) | [README](../README.md)
+[中文](guide.zh.md) | [README](../README.en.md)
 
 This guide covers prerequisites, installation, active-session detection, pointer
 acceleration, limits, and licenses. The tool list is in the
-[README](../README.md#tools).
+[README](../README.en.md#tools).
 
 ## Prerequisites
 

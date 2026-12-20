@@ -50,7 +50,7 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
-    "README.zh.md",
+    "README.en.md",
     "doc",
     "LICENSE"
   ],

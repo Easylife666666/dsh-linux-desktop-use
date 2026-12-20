@@ -1,9 +1,9 @@
 # Linux 桌面操作 —— 详细指南
 
-[English](guide.md) | [README](../README.zh.md)
+[English](guide.md) | [README](../README.md)
 
 本指南说明前置条件、安装、活动会话检测、指针加速、限制和许可证。工具列表见
-[README](../README.zh.md#工具)。
+[README](../README.md#工具)。
 
 ## 前置条件
 
