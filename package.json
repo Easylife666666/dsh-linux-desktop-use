@@ -51,6 +51,7 @@
     "icon.svg",
     "README.md",
     "README.zh.md",
+    "doc",
     "LICENSE"
   ],
   "dsh": {
