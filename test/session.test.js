@@ -12,6 +12,7 @@ import {
 } from '../src/session.js'
 
 let binDir
+let runtimeDir
 let originalEnv
 
 const X11_SESSION = {
@@ -31,6 +32,8 @@ const X11_SESSION = {
 describe('active session detection', () => {
   before(() => {
     binDir = mkdtempSync(path.join(tmpdir(), 'linux-desktop-use-session-'))
+    runtimeDir = mkdtempSync(path.join(tmpdir(), 'linux-desktop-use-runtime-'))
+    writeFileSync(path.join(runtimeDir, 'wayland-0'), '')
     originalEnv = { ...process.env }
 
     const stub = path.join(binDir, 'loginctl')
@@ -54,7 +57,7 @@ if [ "$1" = "show-session" ]; then
       printf 'Id=6\\nUser=1000\\nName=easylife\\nVTNr=2\\nSeat=seat0\\nDisplay=\\nRemote=no\\nType=tty\\nClass=user\\nActive=no\\nState=online\\n'
       ;;
     14)
-      printf 'Id=14\\nUser=1000\\nName=easylife\\nVTNr=8\\nSeat=seat0\\nDisplay=wayland-0\\nRemote=no\\nType=wayland\\nClass=user\\nActive=no\\nState=online\\n'
+      printf 'Id=14\\nUser=1000\\nName=easylife\\nVTNr=8\\nSeat=seat0\\nDisplay=:0\\nRemote=no\\nType=wayland\\nClass=user\\nActive=no\\nState=online\\n'
       ;;
     *)
       exit 1
@@ -77,6 +80,7 @@ exit 1
   after(() => {
     process.env = originalEnv
     rmSync(binDir, { recursive: true, force: true })
+    rmSync(runtimeDir, { recursive: true, force: true })
   })
 
   it('parses the foreground VT and session properties', () => {
@@ -149,8 +153,10 @@ exit 1
     const session = await resolveActiveSession(undefined, {
       uid: 1000,
       readActiveVt: () => 'tty8',
+      env: { ...process.env, WAYLAND_DISPLAY: '', XDG_RUNTIME_DIR: runtimeDir },
     })
     assert.equal(session.sessionType, 'wayland')
+    assert.equal(session.display, ':0')
     assert.equal(session.waylandDisplay, 'wayland-0')
     assert.equal(session.sameUser, true)
     assert.equal(session.source, 'logind')

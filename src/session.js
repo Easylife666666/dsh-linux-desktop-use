@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 
 import { findExecutable, runFile } from './process.js'
 
@@ -16,6 +16,26 @@ function readSystemActiveVt() {
 export function parseActiveVt(text) {
   const match = /^tty(\d+)$/.exec(String(text).trim())
   return match === null ? null : Number(match[1])
+}
+
+export function findWaylandDisplay(env = process.env) {
+  const fromEnv = env.WAYLAND_DISPLAY ?? ''
+  if (fromEnv !== '') return fromEnv
+
+  const runtimeDir = env.XDG_RUNTIME_DIR ?? ''
+  if (runtimeDir === '') return ''
+  try {
+    const candidates = []
+    for (const entry of readdirSync(runtimeDir, { withFileTypes: true })) {
+      if (entry.name.startsWith('wayland-') && !entry.name.endsWith('.lock')) {
+        candidates.push(entry.name)
+      }
+    }
+    candidates.sort()
+    return candidates[0] ?? ''
+  } catch {
+    return ''
+  }
 }
 
 function parseSessionIds(output) {
@@ -120,14 +140,8 @@ async function readLogindSessions(signal) {
 
 function sessionContext(session, activeVtNumber, uid, env) {
   const sessionType = session.type
-  let display = ''
-  let waylandDisplay = ''
-  if (sessionType === 'x11') {
-    display = session.display
-  } else if (sessionType === 'wayland') {
-    display = env.DISPLAY ?? ''
-    waylandDisplay = session.display || env.WAYLAND_DISPLAY || ''
-  }
+  const display = session.display
+  const waylandDisplay = sessionType === 'wayland' ? findWaylandDisplay(env) : ''
   return {
     sessionType,
     display,
@@ -167,10 +181,13 @@ export function sessionFromEnv(env = process.env, uid = currentUid()) {
   } else if (rawType === '') {
     sessionType = 'tty'
   }
+  const resolvedWaylandDisplay = sessionType === 'wayland'
+    ? (waylandDisplay || findWaylandDisplay(env))
+    : waylandDisplay
   return {
     sessionType,
     display,
-    waylandDisplay,
+    waylandDisplay: resolvedWaylandDisplay,
     sameUser: true,
     source: 'env',
     sessionId: '',
