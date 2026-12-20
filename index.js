@@ -211,7 +211,7 @@ export function apply(ctx) {
 
   ctx.tools.register({
     name: 'linux_environment',
-    description: 'Check whether this Linux session can be operated: session type and display variables, drmtap-screenshot, ydotool and its daemon, ffmpeg, the libdrmtap helper, current user groups, screen size, and the pointer-acceleration setting for the synthetic ydotool mouse (KWin D-Bus on KDE Wayland, xinput on X11). Call this first. Wayland, X11, and TTY sessions are all supported.',
+    description: 'Check whether this Linux session can be operated: the active session type and display variables (resolved from the foreground VT and systemd-logind when available, so they describe the active desktop even if DSH runs on another TTY), drmtap-screenshot, ydotool and its daemon, ffmpeg, the libdrmtap helper, current user groups, screen size, and the pointer-acceleration setting for the synthetic ydotool mouse (KWin D-Bus on KDE Wayland, xinput on X11). Call this first. Wayland, X11, and TTY sessions are all supported.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -590,7 +590,7 @@ export function apply(ctx) {
 
   ctx.tools.register({
     name: 'linux_pointer_acceleration',
-    description: 'Change the pointer acceleration profile of the synthetic ydotoold mouse between "flat" and "adaptive". On KDE KWin this uses the KWin D-Bus input-device interface; on X11 it uses xinput to set the libinput acceleration profile of the ydotoold pointer. Only the ydotoold virtual device is changed, not physical mice; the KWin setting persists in KDE settings, while the X11 profile is runtime-only. Other Wayland compositors and TTY sessions report unsupported. Do not call this without explicit user consent. "flat" disables acceleration for precise relative positioning; "adaptive" restores the default.',
+    description: 'Change the pointer acceleration profile of the synthetic ydotoold mouse between "flat" and "adaptive". On KDE KWin this uses the KWin D-Bus input-device interface; on X11 it uses xinput against the active X11 session\'s DISPLAY and Xauthority (the active X11 session must belong to the current user). Only the ydotoold virtual device is changed, not physical mice; the KWin setting persists in KDE settings, while the X11 profile is runtime-only. Other Wayland compositors, active TTY sessions, and other users\' graphical sessions report unsupported. Do not call this without explicit user consent. "flat" disables acceleration for precise relative positioning; "adaptive" restores the default.',
     parameters: {
       type: 'object',
       additionalProperties: false,

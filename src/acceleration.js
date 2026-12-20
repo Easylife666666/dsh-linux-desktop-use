@@ -1,4 +1,9 @@
+import { existsSync, readdirSync } from 'node:fs'
+import { homedir } from 'node:os'
+import path from 'node:path'
+
 import { findExecutable, runFile } from './process.js'
+import { resolveActiveSession } from './session.js'
 
 const KWINT = 'org.kde.KWin'
 const INPUT_DEVICE_INTERFACE = 'org.kde.KWin.InputDevice'
@@ -10,20 +15,6 @@ const XINPUT_TIMEOUT_MS = 10000
 
 function errorText(cause) {
   return cause instanceof Error ? cause.message : String(cause)
-}
-
-/**
- * XInput controls pointer acceleration on X11. Wayland sessions (including
- * KDE KWin on Wayland) are handled through the KWin D-Bus interface instead,
- * and a bare TTY has no XInput device to configure.
- */
-function shouldUseXInput(env = process.env) {
-  const sessionType = env.XDG_SESSION_TYPE ?? ''
-  const waylandDisplay = env.WAYLAND_DISPLAY ?? ''
-  const display = env.DISPLAY ?? ''
-  const isWaylandSession = sessionType === 'wayland'
-    || (sessionType === '' && waylandDisplay !== '')
-  return !isWaylandSession && display !== ''
 }
 
 function unsupported(reason) {
@@ -81,6 +72,51 @@ function requireXInput() {
   return xinput
 }
 
+function xauthorityCandidates(env = process.env) {
+  const candidates = []
+  const add = (file) => {
+    if (file !== undefined && file !== '' && !candidates.includes(file) && existsSync(file)) {
+      candidates.push(file)
+    }
+  }
+
+  add(env.XAUTHORITY)
+  add(path.join(env.HOME ?? homedir(), '.Xauthority'))
+
+  const runtimeDir = env.XDG_RUNTIME_DIR ?? ''
+  if (runtimeDir !== '') {
+    for (const name of ['gdm', 'sddm']) {
+      add(path.join(runtimeDir, name, 'Xauthority'))
+    }
+    try {
+      for (const name of readdirSync(runtimeDir)) {
+        if (name.startsWith('xauth_')) add(path.join(runtimeDir, name))
+      }
+    } catch {
+      // Ignore an unreadable or missing runtime directory.
+    }
+  }
+  return candidates
+}
+
+function xinputEnvironments(session, env = process.env) {
+  const environments = []
+  const seen = new Set()
+  const add = (auth) => {
+    const key = auth ?? ''
+    if (seen.has(key)) return
+    seen.add(key)
+    environments.push(auth === undefined
+      ? { DISPLAY: session.display }
+      : { DISPLAY: session.display, XAUTHORITY: auth })
+  }
+
+  for (const file of xauthorityCandidates(env)) add(file)
+  // Let Xlib perform its normal default Xauthority lookup as a final option.
+  add(undefined)
+  return environments
+}
+
 function parseXInputProperty(output, name) {
   for (const line of String(output).split(/\r?\n/)) {
     const match = /^\s*(.*?)\s+\(\d+\):\s*(.*)$/.exec(line)
@@ -131,18 +167,29 @@ function buildXInputProfileValues(enabled, profile) {
   return values.map((value) => (value ? '1' : '0'))
 }
 
-async function findXInputDeviceId(xinput, signal) {
-  const { stdout } = await runFile(xinput, ['list'], {
-    signal,
-    timeoutMs: XINPUT_TIMEOUT_MS,
-  })
-  return parseXInputPointerId(stdout)
+async function resolveXInputContext(session, signal) {
+  const xinput = requireXInput()
+  let lastError = null
+  for (const env of xinputEnvironments(session)) {
+    try {
+      const { stdout } = await runFile(xinput, ['list'], {
+        signal,
+        timeoutMs: XINPUT_TIMEOUT_MS,
+        env,
+      })
+      return { xinput, env, listOutput: stdout }
+    } catch (cause) {
+      lastError = cause
+    }
+  }
+  throw lastError ?? new Error('xinput could not connect to the active X11 display')
 }
 
-async function readXInputState(xinput, deviceId, signal) {
+async function readXInputState(xinput, deviceId, signal, env) {
   const { stdout } = await runFile(xinput, ['list-props', String(deviceId)], {
     signal,
     timeoutMs: XINPUT_TIMEOUT_MS,
+    env,
   })
   const enabled = parseXInputProperty(stdout, ACCEL_PROFILE_ENABLED)
   if (enabled === null) {
@@ -152,27 +199,23 @@ async function readXInputState(xinput, deviceId, signal) {
   return { enabled, available }
 }
 
-async function queryXInputPointerAcceleration(signal) {
-  let xinput
+async function queryXInputPointerAcceleration(session, signal) {
+  let context
   try {
-    xinput = requireXInput()
+    context = await resolveXInputContext(session, signal)
   } catch (cause) {
     return unsupported(errorText(cause))
   }
 
-  let deviceId
-  try {
-    deviceId = await findXInputDeviceId(xinput, signal)
-  } catch (cause) {
-    return unsupported(errorText(cause))
-  }
-
+  const deviceId = parseXInputPointerId(context.listOutput)
   if (deviceId === '') {
     return unknown('the ydotoold virtual device was not found in XInput; is ydotoold running?')
   }
 
   try {
-    const { enabled, available } = await readXInputState(xinput, deviceId, signal)
+    const { enabled, available } = await readXInputState(
+      context.xinput, deviceId, signal, context.env,
+    )
     const state = xinputProfileState(enabled)
     const canChange = xinputProfilesSupported(available)
     return {
@@ -193,8 +236,8 @@ async function queryXInputPointerAcceleration(signal) {
   }
 }
 
-async function setXInputPointerAcceleration(profile, signal) {
-  const before = await queryXInputPointerAcceleration(signal)
+async function setXInputPointerAcceleration(profile, session, signal) {
+  const before = await queryXInputPointerAcceleration(session, signal)
   if (!before.canChange) {
     throw new Error(before.error || 'the libinput pointer acceleration setting cannot be changed')
   }
@@ -207,19 +250,19 @@ async function setXInputPointerAcceleration(profile, signal) {
     }
   }
 
-  const xinput = requireXInput()
-  const deviceId = await findXInputDeviceId(xinput, signal)
+  const context = await resolveXInputContext(session, signal)
+  const deviceId = parseXInputPointerId(context.listOutput)
   if (deviceId === '') {
     throw new Error('the ydotoold virtual device was not found in XInput')
   }
 
-  const { enabled } = await readXInputState(xinput, deviceId, signal)
-  await runFile(xinput, [
+  const { enabled } = await readXInputState(context.xinput, deviceId, signal, context.env)
+  await runFile(context.xinput, [
     'set-prop', String(deviceId), ACCEL_PROFILE_ENABLED,
     ...buildXInputProfileValues(enabled, profile),
-  ], { signal, timeoutMs: XINPUT_TIMEOUT_MS })
+  ], { signal, timeoutMs: XINPUT_TIMEOUT_MS, env: context.env })
 
-  const after = await queryXInputPointerAcceleration(signal)
+  const after = await queryXInputPointerAcceleration(session, signal)
   if (after.state !== profile) {
     throw new Error(`XInput did not accept the requested ${profile} profile (now: ${after.state})`)
   }
@@ -268,12 +311,28 @@ async function readState(busctl, devicePath, signal) {
 }
 
 /**
- * Read the KWin pointer acceleration profile for the ydotool virtual device.
- * This is read-only; it never changes the user's KDE configuration.
+ * Read the pointer acceleration profile for the ydotool virtual device in the
+ * active session. X11 uses XInput, Wayland uses the KWin D-Bus interface, and
+ * TTY sessions have no usable pointer acceleration control.
  */
-export async function queryPointerAcceleration(signal) {
-  if (shouldUseXInput()) {
-    return await queryXInputPointerAcceleration(signal)
+export async function queryPointerAcceleration(signal, activeSession) {
+  const session = activeSession ?? await resolveActiveSession(signal)
+
+  if (session.sessionType === 'x11') {
+    if (!session.sameUser) {
+      return unsupported('the active X11 session belongs to another user')
+    }
+    if (session.display === '') {
+      return unsupported('the active X11 session did not report a DISPLAY')
+    }
+    return await queryXInputPointerAcceleration(session, signal)
+  }
+
+  if (session.sessionType !== 'wayland') {
+    return unsupported(`pointer acceleration is not controllable in the active ${session.sessionType || 'unknown'} session`)
+  }
+  if (!session.sameUser) {
+    return unsupported('the active Wayland session belongs to another user')
   }
 
   let busctl
@@ -327,11 +386,24 @@ export async function setPointerAcceleration(profile, signal) {
   if (profile !== 'flat' && profile !== 'adaptive') {
     throw new Error('profile must be "flat" or "adaptive"')
   }
-  if (shouldUseXInput()) {
-    return await setXInputPointerAcceleration(profile, signal)
+  const session = await resolveActiveSession(signal)
+  if (session.sessionType === 'x11') {
+    if (!session.sameUser) {
+      throw new Error('the active X11 session belongs to another user; cannot change its pointer acceleration')
+    }
+    if (session.display === '') {
+      throw new Error('the active X11 session did not report a DISPLAY')
+    }
+    return await setXInputPointerAcceleration(profile, session, signal)
+  }
+  if (session.sessionType !== 'wayland') {
+    throw new Error(`pointer acceleration cannot be changed in the active ${session.sessionType || 'unknown'} session`)
+  }
+  if (!session.sameUser) {
+    throw new Error('the active Wayland session belongs to another user; cannot change its pointer acceleration')
   }
 
-  const before = await queryPointerAcceleration(signal)
+  const before = await queryPointerAcceleration(signal, session)
   if (!before.canChange) {
     throw new Error(before.error || 'the KWin pointer acceleration setting cannot be changed')
   }
@@ -368,7 +440,7 @@ export async function setPointerAcceleration(profile, signal) {
     ], signal)
   }
 
-  const after = await queryPointerAcceleration(signal)
+  const after = await queryPointerAcceleration(signal, session)
   if (after.state !== profile) {
     throw new Error(`KWin did not accept the requested ${profile} profile (now: ${after.state})`)
   }

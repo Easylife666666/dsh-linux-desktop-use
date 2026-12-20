@@ -89,8 +89,10 @@ systemctl --user is-active ydotoold.service
 ### 3. 安装 xinput（X11 指针加速控制，可选）
 
 在 X11 下，`linux_pointer_acceleration` 使用 `xinput` 命令切换 ydotool 虚拟
-指针设备的 libinput 加速档，而不是修改全局指针加速。安装它，并确保
-`DISPLAY` 指向当前 X11 会话：
+指针设备的 libinput 加速档，而不是修改全局指针加速。systemd-logind 可用时，
+插件会自动解析当前活动 X11 会话的 `DISPLAY` 和 Xauthority，所以即使 DSH
+运行在另一个 TTY 也可以工作；活动 X11 会话必须属于当前用户。安装
+`xinput`：
 
 ```bash
 sudo apt install xinput
@@ -99,7 +101,14 @@ sudo apt install xinput
 没有 `xinput` 时，截图、预览、键盘输入和点击仍然可用，但 X11 上的指针
 加速工具会返回 `unsupported`，按坐标定位可能受 X11 加速设置影响。
 
-### 4. 安装本 bundle
+### 4. systemd-logind（活动会话检测，推荐）
+
+插件从 `/sys/class/tty/tty0/active` 读取当前前台 VT，并通过 `loginctl` 找到
+该 VT 上的图形会话。这样即使 DSH 是从另一个 TTY 启动的，插件报告的会话类型、
+显示变量和指针加速后端也会跟随当前活动桌面。如果 `loginctl` 或
+systemd-logind 不可用，则回退到 DSH 进程的环境。
+
+### 5. 安装本 bundle
 
 在 DSH Web UI 里打开 **插件**（Plugins）→ **添加插件**（Add plugin），
 加入这个 bundle：
@@ -114,7 +123,7 @@ sudo apt install xinput
 
 | 工具 | 用途 |
 | --- | --- |
-| `linux_environment` | 检查会话类型、命令、用户组、截图、daemon、屏幕尺寸和指针加速 |
+| `linux_environment` | 检查活动会话类型、命令、用户组、截图、daemon、屏幕尺寸和指针加速 |
 | `linux_screenshot` | 抓取全屏或屏幕像素区域，返回 PNG 附件 |
 | `linux_preview` | 裁剪猜测坐标附近区域并画红色准星；不移动指针、不点击 |
 | `linux_move` | 移动指针到屏幕坐标 |
@@ -127,12 +136,15 @@ sudo apt install xinput
 
 ## 不同会话的行为
 
+- 插件先通过当前前台 VT 和 systemd-logind 判断活动会话，失败时再回退到 DSH
+  进程环境。因此 DSH 可以运行在 tty2，同时控制另一个 VT 上的 XFCE 或 KDE。
 - **Wayland**：直接通过 DRM/KMS 抓取画面，不需要 PipeWire 或桌面授权弹窗。
   非 KDE KWin 的合成器会把指针加速报告为 `unsupported`；预览和输入仍可用。
 - **X11**：截图和输入不依赖 X server。如果安装了 `xinput` 且虚拟设备由
   libinput 管理，可以用 `linux_pointer_acceleration` 将其加速档切换为 flat；
-  `xinput` 本身需要 `DISPLAY`。否则 X11 的指针加速和缩放仍可能影响相对定位，
-  需要时先用 `linux_preview` 确认坐标。
+  插件会把当前 X11 会话的 `DISPLAY` 和 Xauthority 传给 `xinput` 子进程，
+  不要求 DSH 进程本身带有 X11 环境。否则 X11 的指针加速和缩放仍可能影响
+  相对定位，需要时先用 `linux_preview` 确认坐标。
 - **TTY**：键盘输入和截图在 DRM 控制台上可用；鼠标操作取决于控制台是否有
   指针设备，可能没有效果。切换 VT 或改变分辨率后要重新截图。
 - 同一部署只能启用一个 computer-use provider；不要混用 `linux_*` 和
@@ -172,10 +184,11 @@ linux_pointer_acceleration({ "profile": "flat" })
 - **X11**：先用 `xinput list` 找到 `ydotoold virtual device` 的 slave pointer
   （不能取键盘子设备），再读取和设置 `libinput Accel Profile Enabled`。值的
   顺序为 adaptive、flat（可选 custom），插件保持设备原有的值数量。该设置只在
-  运行时生效，Xorg 重启或虚拟设备重建后可能恢复。
+  运行时生效，Xorg 重启或虚拟设备重建后可能恢复。活动 X11 会话必须属于当前
+  用户，并且有可用的 Xauthority 文件。
 - **其他会话**：没有 KWin D-Bus 的其他 Wayland 合成器、没有 `xinput` 或设备
-  不提供 libinput 属性的 X11，以及 TTY，会报告 `unsupported`；预览和输入可能
-  仍然可用，但无法自动切换加速。
+  不提供 libinput 属性的 X11、属于其他用户的 X11 会话、TTY 和登录界面会话，
+  会报告 `unsupported`；预览和输入可能仍然可用，但无法自动切换加速。
 
 ## 限制
 
@@ -188,6 +201,10 @@ linux_pointer_acceleration({ "profile": "flat" })
 - 没有指针设备的 TTY 上，鼠标工具可能没有可见效果。
 - X11 上通过 `xinput` 设置的 libinput 加速档不会持久化；X 会话或虚拟设备
   重建后可能需要重新切换到 flat。
+- 没有 systemd-logind 或 `loginctl` 时，活动会话检测会回退到 DSH 进程环境；
+  当 DSH 运行在另一个 TTY 时可能误判当前桌面。
+- X11 指针加速控制要求当前活动的 X11 会话属于当前用户，并且有可访问的
+  Xauthority 文件。
 - 在 VMware/vmwgfx 虚拟机中，启用 3D 加速可能导致 DRM 抓取得到全黑帧。
   使用前请按 CLI 项目说明处理。
 
@@ -198,6 +215,7 @@ linux_pointer_acceleration({ "profile": "flat" })
 - `drmtap-screenshot` 和 libdrmtap：MIT
 - ydotool：AGPL-3.0
 - `xinput`（可选，X11）：MIT
+- systemd `loginctl`（可选，会话检测）：LGPL-2.1-or-later
 - FFmpeg：根据构建可能是 LGPL-2.1-or-later 或 GPL
 
 分发二进制或组合组件前，请核对具体许可证和源码提供义务。

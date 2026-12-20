@@ -98,8 +98,10 @@ need FFmpeg, but the plugin uses FFmpeg for PNG output and previews.
 
 On X11, `linux_pointer_acceleration` uses the `xinput` command to set the
 libinput acceleration profile of the ydotoold virtual pointer instead of
-changing the global pointer acceleration. Install it and make sure `DISPLAY`
-points at the X11 session:
+changing the global pointer acceleration. The plugin resolves the active X11
+session's `DISPLAY` and Xauthority automatically when systemd-logind is
+available, so DSH may run on another TTY; the active X11 session must belong to
+the same user. Install `xinput`:
 
 ```bash
 sudo apt install xinput
@@ -109,7 +111,16 @@ Without `xinput`, capture, preview, keyboard input, and clicks still work, but
 the pointer acceleration tool reports `unsupported` on X11 and coordinate
 positioning may be affected by the X11 acceleration profile.
 
-### 4. Install this bundle
+### 4. systemd-logind for active-session detection (recommended)
+
+The plugin reads the foreground VT from `/sys/class/tty/tty0/active` and uses
+`loginctl` to find the graphical session on that VT. This lets the reported
+session type, display variables, and pointer-acceleration backend follow the
+active desktop even when DSH was started on another TTY. If `loginctl` or
+systemd-logind is unavailable, detection falls back to the environment of the
+DSH process.
+
+### 5. Install this bundle
 
 Open **Plugins** > **Add plugin** in the DSH Web UI and add this bundle:
 
@@ -124,7 +135,7 @@ other desktop-use provider (for example `dsh-x11-desktop-use` or
 
 | Tool | Purpose |
 | --- | --- |
-| `linux_environment` | Check the session type, commands, groups, capture, daemon, screen size, and pointer acceleration |
+| `linux_environment` | Check the active session type, commands, groups, capture, daemon, screen size, and pointer acceleration |
 | `linux_screenshot` | Capture the screen or a screen-pixel region and return a PNG attachment |
 | `linux_preview` | Crop around a guessed point and draw a red crosshair; no pointer movement or click |
 | `linux_move` | Move the pointer to a screen coordinate |
@@ -137,6 +148,9 @@ other desktop-use provider (for example `dsh-x11-desktop-use` or
 
 ## Session behavior
 
+- The plugin determines the active session from the foreground VT and
+  systemd-logind, then falls back to the DSH process environment. This means
+  DSH can run on tty2 while the plugin controls XFCE or KDE on another VT.
 - **Wayland**: capture uses DRM/KMS directly, so no PipeWire or desktop portal
   permission prompt is needed. Wayland compositors other than KDE KWin report
   the pointer acceleration setting as `unsupported`; preview and input still
@@ -144,9 +158,10 @@ other desktop-use provider (for example `dsh-x11-desktop-use` or
 - **X11**: capture and input are independent of the X server. If `xinput` is
   installed and the virtual device is managed by libinput,
   `linux_pointer_acceleration` can switch its acceleration profile to flat.
-  `xinput` itself needs `DISPLAY`. Otherwise X11 acceleration and scaling can
-  still affect relative positioning; verify coordinates with `linux_preview`
-  when needed.
+  The plugin passes the active X11 session's `DISPLAY` and Xauthority to
+  `xinput`, so the DSH process does not need its own X11 environment.
+  Otherwise X11 acceleration and scaling can still affect relative
+  positioning; verify coordinates with `linux_preview` when needed.
 - **TTY**: keyboard input and screenshots work on the DRM console. Mouse
   operations depend on whether the console has a pointer device and may have
   no effect. Re-capture after switching VT or changing resolution.
@@ -192,11 +207,14 @@ The plugin selects the acceleration backend by session:
   `libinput Accel Profile Enabled`. The value order is adaptive, flat,
   optionally custom; the plugin preserves the device's value count. This
   setting is runtime-only and may reset when Xorg restarts or the virtual
-  device is re-created.
+  device is re-created. The active X11 session must belong to the current
+  user and expose a usable Xauthority file; the plugin discovers the session's
+  `DISPLAY` and passes it only to the `xinput` subprocess.
 - **Other sessions**: Wayland compositors without the KWin D-Bus interface,
-  X11 sessions without `xinput` or without the libinput properties, and TTY
-  sessions report `unsupported`; preview and input may still work, but no
-  automatic acceleration change is available there.
+  X11 sessions owned by another user, X11 sessions without `xinput` or without
+  the libinput properties, active TTY sessions, and greeter sessions report
+  `unsupported`; preview and input may still work, but no automatic
+  acceleration change is available there.
 
 ## Limits
 
@@ -212,6 +230,11 @@ The plugin selects the acceleration backend by session:
 - On X11, the libinput acceleration profile set through `xinput` is not
   persistent; switching to flat again may be necessary after the X session or
   the virtual device is re-created.
+- Without systemd-logind/`loginctl`, active-session detection falls back to
+  the DSH process environment and can misidentify the desktop when DSH runs on
+  a different TTY.
+- X11 pointer-acceleration control requires the active X11 session to belong
+  to the current user and to have an accessible Xauthority file.
 - On a VMware/vmwgfx guest, an enabled 3D acceleration path can make DRM
   capture return a black frame. Configure libdrmtap/VMware as described by the
   CLI project before using this plugin.
@@ -224,6 +247,7 @@ not bundle their source code:
 - `drmtap-screenshot` and libdrmtap: MIT
 - ydotool: AGPL-3.0
 - `xinput` (optional, X11): MIT
+- systemd `loginctl` (optional, session detection): LGPL-2.1-or-later
 - FFmpeg: LGPL-2.1-or-later or GPL depending on the build
 
 Check the exact licenses and source-availability obligations before

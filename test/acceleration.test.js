@@ -106,4 +106,26 @@ esac
     assert.equal(result.canChange, false)
     assert.match(result.error, /xinput/)
   })
+
+  it('reports unsupported for an active TTY session', async () => {
+    const result = await queryPointerAcceleration(undefined, {
+      sessionType: 'tty',
+      display: '',
+      waylandDisplay: '',
+      sameUser: true,
+    })
+    assert.equal(result.state, 'unsupported')
+    assert.match(result.error, /tty/i)
+  })
+
+  it('does not touch another user\'s X11 session', async () => {
+    const result = await queryPointerAcceleration(undefined, {
+      sessionType: 'x11',
+      display: ':0',
+      waylandDisplay: '',
+      sameUser: false,
+    })
+    assert.equal(result.state, 'unsupported')
+    assert.match(result.error, /another user/)
+  })
 })

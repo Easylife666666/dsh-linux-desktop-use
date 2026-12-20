@@ -1,6 +1,7 @@
 import { queryPointerAcceleration } from './acceleration.js'
 import { captureFrame } from './capture.js'
 import { findExecutable, runFile } from './process.js'
+import { resolveActiveSession } from './session.js'
 
 function errorText(cause) {
   return cause instanceof Error ? cause.message : String(cause)
@@ -18,9 +19,10 @@ async function readGroups(signal) {
 }
 
 export async function environmentInfo(ctx, signal) {
-  const sessionType = process.env.XDG_SESSION_TYPE ?? ''
-  const waylandDisplay = process.env.WAYLAND_DISPLAY ?? ''
-  const display = process.env.DISPLAY ?? ''
+  const session = await resolveActiveSession(signal)
+  const sessionType = session.sessionType
+  const waylandDisplay = session.waylandDisplay
+  const display = session.display
 
   const screenshotCli = findExecutable('drmtap-screenshot')
   const ydotool = findExecutable('ydotool')
@@ -60,7 +62,7 @@ export async function environmentInfo(ctx, signal) {
   }
 
   const groups = await readGroups(signal)
-  const pointerAcceleration = await queryPointerAcceleration(signal)
+  const pointerAcceleration = await queryPointerAcceleration(signal, session)
 
   const ok = screenshotCli !== ''
     && ydotool !== ''
