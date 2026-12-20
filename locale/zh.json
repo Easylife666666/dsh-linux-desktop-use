@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Wayland 桌面操作",
-    "description": "仅在 Wayland 下使用的桌面工具：用 drmtap-screenshot 截图、ydotool 控制键鼠，附带 Wayland 技能。"
+    "title": "Linux 桌面操作",
+    "description": "在任意 Linux 桌面或 TTY 下使用的工具：用 drmtap-screenshot 截图、ydotool 控制键鼠，附带 Linux 技能。"
   }
 }

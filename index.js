@@ -8,7 +8,7 @@ import {
   crosshairFilter,
   ppmToPng,
 } from './src/capture.js'
-import { assertWaylandSession, environmentInfo } from './src/environment.js'
+import { environmentInfo } from './src/environment.js'
 import {
   clickAt,
   dragPointer,
@@ -18,7 +18,7 @@ import {
   typeText,
 } from './src/input.js'
 
-export const name = 'wayland-desktop-use'
+export const name = 'linux-desktop-use'
 export const inject = ['tools', 'attachments', 'computerUse']
 
 // ---------------------------------------------------------------------------
@@ -36,9 +36,9 @@ function loadSkill() {
     }
   }
   return {
-    name: meta.name ?? 'wayland-desktop-use',
-    description: meta.description ?? 'Wayland desktop automation with drmtap-screenshot and ydotool.',
-    whenToUse: meta.whenToUse ?? 'When a GUI desktop task needs screenshots or mouse and keyboard input on Linux Wayland.',
+    name: meta.name ?? 'linux-desktop-use',
+    description: meta.description ?? 'Linux desktop and TTY automation with drmtap-screenshot and ydotool.',
+    whenToUse: meta.whenToUse ?? 'When a Linux desktop or TTY task needs screenshots or mouse and keyboard input.',
     content: match === null ? raw : raw.slice(match[0].length),
   }
 }
@@ -135,7 +135,7 @@ function formatScreenshot(value) {
   const scaleY = areaHeight / image.height
 
   const lines = [
-    `Wayland screenshot. Screen: ${screenWidth}x${screenHeight} px.`,
+    `Linux screenshot. Screen: ${screenWidth}x${screenHeight} px.`,
     region === undefined
       ? 'Region: full screen.'
       : `Region: x=${region.x}, y=${region.y}, ${region.width}x${region.height} px.`,
@@ -148,7 +148,7 @@ function formatScreenshot(value) {
   } else {
     lines.push(`Image-to-screen mapping: screenX = ${offsetX} + imageX, screenY = ${offsetY} + imageY.`)
   }
-  lines.push('Pass screen pixel coordinates to wayland_click and wayland_move.')
+  lines.push('Pass screen pixel coordinates to linux_click and linux_move.')
   return lines.join('\n')
 }
 
@@ -157,7 +157,7 @@ function formatPreview(value) {
   const scaleX = region.width / image.width
   const scaleY = region.height / image.height
   const lines = [
-    `Wayland preview. Screen: ${screenWidth}x${screenHeight} px.`,
+    `Linux preview. Screen: ${screenWidth}x${screenHeight} px.`,
     `Crop region: x=${region.x}, y=${region.y}, ${region.width}x${region.height} px.`,
     `Target: screen pixel (${target.x}, ${target.y}), marked with a red crosshair. Attached image: ${image.width}x${image.height} px.`,
   ]
@@ -169,7 +169,7 @@ function formatPreview(value) {
     lines.push(`Image-to-screen mapping: screenX = ${region.x} + imageX, screenY = ${region.y} + imageY.`)
   }
   lines.push('The pointer was not moved and nothing was clicked. If the compositor draws the pointer into the scanout it may appear in the crop.')
-  lines.push('Confirm the crosshair is on the target, then call wayland_click with the screen pixel coordinates.')
+  lines.push('Confirm the crosshair is on the target, then call linux_click with the screen pixel coordinates.')
   return lines.join('\n')
 }
 
@@ -207,11 +207,11 @@ async function savePng(ctx, data, name) {
 // ---------------------------------------------------------------------------
 
 export function apply(ctx) {
-  ctx.computerUse.register('wayland-desktop-use')
+  ctx.computerUse.register('linux-desktop-use')
 
   ctx.tools.register({
-    name: 'wayland_environment',
-    description: 'Check whether this Wayland desktop can be operated: Wayland session, drmtap-screenshot, ydotool and its daemon, ffmpeg, the libdrmtap helper, current user groups, screen size, and the KWin pointer-acceleration setting for the synthetic ydotool mouse. Call this first; an X11 session is unsupported.',
+    name: 'linux_environment',
+    description: 'Check whether this Linux session can be operated: session type and display variables, drmtap-screenshot, ydotool and its daemon, ffmpeg, the libdrmtap helper, current user groups, screen size, and (on KDE KWin) the pointer-acceleration setting for the synthetic ydotool mouse. Call this first. Wayland, X11, and TTY sessions are all supported.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -252,8 +252,8 @@ export function apply(ctx) {
   })
 
   ctx.tools.register({
-    name: 'wayland_screenshot',
-    description: 'Capture the Wayland desktop, or an optional screen-pixel region, through drmtap-screenshot and return the image. The result states the screen size, the image size, and the image-to-screen coordinate mapping.',
+    name: 'linux_screenshot',
+    description: 'Capture the active Linux display (Wayland, X11, or TTY), or an optional screen-pixel region, through drmtap-screenshot and return the image. The result states the screen size, the image size, and the image-to-screen coordinate mapping.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -280,7 +280,6 @@ export function apply(ctx) {
     },
     isConcurrencySafe: () => true,
     async execute(args, exec) {
-      assertWaylandSession()
       const frame = await captureFrame(exec.signal)
       let area = null
 
@@ -314,8 +313,8 @@ export function apply(ctx) {
   })
 
   ctx.tools.register({
-    name: 'wayland_preview',
-    description: 'Preview a guessed screen coordinate without moving the pointer or clicking: capture the Wayland desktop through drmtap-screenshot, crop the area around (x, y), and draw a red crosshair at that point. Use it to confirm a target coordinate before wayland_click.',
+    name: 'linux_preview',
+    description: 'Preview a guessed screen coordinate without moving the pointer or clicking: capture the Linux display through drmtap-screenshot, crop the area around (x, y), and draw a red crosshair at that point. Use it to confirm a target coordinate before linux_click.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -348,7 +347,6 @@ export function apply(ctx) {
     },
     isConcurrencySafe: () => true,
     async execute(args, exec) {
-      assertWaylandSession()
       const frame = await captureFrame(exec.signal)
       const targetX = integerArg(args.x, 'x')
       const targetY = integerArg(args.y, 'y')
@@ -377,8 +375,8 @@ export function apply(ctx) {
   })
 
   ctx.tools.register({
-    name: 'wayland_move',
-    description: 'Move the Wayland pointer to a screen pixel coordinate. This uses relative motion after an edge reset and does not use ydotool absolute movement.',
+    name: 'linux_move',
+    description: 'Move the pointer to a screen pixel coordinate. This uses relative motion after an edge reset and does not use ydotool absolute movement.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -399,7 +397,6 @@ export function apply(ctx) {
     },
     isConcurrencySafe: () => false,
     async execute(args, exec) {
-      assertWaylandSession()
       const x = integerArg(args.x, 'x')
       const y = integerArg(args.y, 'y')
       if (x < 0 || y < 0) throw new Error('x and y must be non-negative screen coordinates')
@@ -409,8 +406,8 @@ export function apply(ctx) {
   })
 
   ctx.tools.register({
-    name: 'wayland_click',
-    description: 'Move the Wayland pointer to a screen pixel coordinate and click. button 1 is left (default), 2 middle, 3 right; clicks defaults to 1.',
+    name: 'linux_click',
+    description: 'Move the pointer to a screen pixel coordinate and click. button 1 is left (default), 2 middle, 3 right; clicks defaults to 1.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -438,7 +435,6 @@ export function apply(ctx) {
     },
     isConcurrencySafe: () => false,
     async execute(args, exec) {
-      assertWaylandSession()
       const x = integerArg(args.x, 'x')
       const y = integerArg(args.y, 'y')
       const button = args.button === undefined ? 1 : integerArg(args.button, 'button')
@@ -452,8 +448,8 @@ export function apply(ctx) {
   })
 
   ctx.tools.register({
-    name: 'wayland_drag',
-    description: 'Drag the Wayland pointer from one screen coordinate to another: move to the start, press the requested button, move in small steps, then release. The button is released even if the drag fails or is cancelled.',
+    name: 'linux_drag',
+    description: 'Drag the pointer from one screen coordinate to another: move to the start, press the requested button, move in small steps, then release. The button is released even if the drag fails or is cancelled.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -485,7 +481,6 @@ export function apply(ctx) {
     },
     isConcurrencySafe: () => false,
     async execute(args, exec) {
-      assertWaylandSession()
       const fromX = integerArg(args.fromX, 'fromX')
       const fromY = integerArg(args.fromY, 'fromY')
       const toX = integerArg(args.toX, 'toX')
@@ -503,8 +498,8 @@ export function apply(ctx) {
   })
 
   ctx.tools.register({
-    name: 'wayland_type',
-    description: 'Type text into the focused Wayland window through ydotool. Plain ASCII is the most reliable; non-ASCII text may depend on the keyboard map.',
+    name: 'linux_type',
+    description: 'Type text into the focused window or terminal through ydotool. Plain ASCII is the most reliable; non-ASCII text may depend on the keyboard map.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -524,7 +519,6 @@ export function apply(ctx) {
     },
     isConcurrencySafe: () => false,
     async execute(args, exec) {
-      assertWaylandSession()
       if (typeof args.text !== 'string') throw new Error('text must be a string')
       await typeText(args.text, exec.signal)
       return { textLength: args.text.length }
@@ -532,8 +526,8 @@ export function apply(ctx) {
   })
 
   ctx.tools.register({
-    name: 'wayland_key',
-    description: 'Send one key or key combination to the focused Wayland window through ydotool, using xdotool-style names such as ctrl+l, Return, Escape, Tab, ctrl+shift+s, or Page_Up.',
+    name: 'linux_key',
+    description: 'Send one key or key combination to the focused window or terminal through ydotool, using xdotool-style names such as ctrl+l, Return, Escape, Tab, ctrl+shift+s, or Page_Up.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -553,7 +547,6 @@ export function apply(ctx) {
     },
     isConcurrencySafe: () => false,
     async execute(args, exec) {
-      assertWaylandSession()
       if (typeof args.key !== 'string' || args.key.trim() === '') throw new Error('key must be a non-empty string')
       await pressKey(args.key, exec.signal)
       return { key: args.key }
@@ -561,8 +554,8 @@ export function apply(ctx) {
   })
 
   ctx.tools.register({
-    name: 'wayland_scroll',
-    description: 'Scroll the Wayland desktop at the current pointer position. direction is up or down; amount is the number of wheel steps.',
+    name: 'linux_scroll',
+    description: 'Scroll the desktop at the current pointer position. direction is up or down; amount is the number of wheel steps.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -586,7 +579,6 @@ export function apply(ctx) {
     },
     isConcurrencySafe: () => false,
     async execute(args, exec) {
-      assertWaylandSession()
       const direction = args.direction
       if (direction !== 'up' && direction !== 'down') throw new Error('direction must be "up" or "down"')
       const amount = args.amount === undefined ? 1 : integerArg(args.amount, 'amount')
@@ -597,8 +589,8 @@ export function apply(ctx) {
   })
 
   ctx.tools.register({
-    name: 'wayland_pointer_acceleration',
-    description: 'Change the KWin pointer acceleration profile of the synthetic ydotoold mouse between "flat" and "adaptive". Only the ydotoold virtual device is changed, not physical mice; the setting persists in KDE settings. Do not call this without explicit user consent. "flat" disables acceleration for precise relative positioning; "adaptive" restores the default.',
+    name: 'linux_pointer_acceleration',
+    description: 'Change the KDE KWin pointer acceleration profile of the synthetic ydotoold mouse between "flat" and "adaptive". Only the ydotoold virtual device is changed, not physical mice; the setting persists in KDE settings. On Wayland compositors other than KWin, X11, and TTY sessions this reports unsupported. Do not call this without explicit user consent. "flat" disables acceleration for precise relative positioning; "adaptive" restores the default.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -627,7 +619,6 @@ export function apply(ctx) {
     },
     isConcurrencySafe: () => false,
     async execute(args, exec) {
-      assertWaylandSession()
       const profile = args.profile
       if (profile !== 'flat' && profile !== 'adaptive') throw new Error('profile must be "flat" or "adaptive"')
       return await setPointerAcceleration(profile, exec.signal)

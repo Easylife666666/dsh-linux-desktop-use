@@ -1,19 +1,24 @@
-# Wayland 桌面操作
+# Linux 桌面操作
 
 [English](README.md)
 
-一个用于 **Wayland** 桌面自动化的 DSH 插件。它提供 `wayland_*` 工具族和
-内置的 `wayland-desktop-use` 技能：
+一个用于 **Linux** 桌面和 TTY 自动化的 DSH 插件。它提供 `linux_*` 工具族和
+内置的 `linux-desktop-use` 技能：
 
 - 通过配套的
   [`drmtap-screenshot`](https://github.com/Easylife666666/drmtap-screenshot)
-  命令截图
+  命令截图，直接从 DRM/KMS 抓取帧缓冲
 - 通过 FFmpeg 转 PNG、裁剪和合成预览十字准星
-- 通过 ydotool 注入键盘和鼠标输入
+- 通过 ydotool 注入键盘和鼠标输入，在 uinput 层生效
 - 无副作用的坐标预览工具，不移动指针、不点击
-- 在用户明确同意后，切换 KDE 中 ydotoold 虚拟鼠标的指针加速档
+- 在用户明确同意后，切换 KDE KWin 中 ydotoold 虚拟鼠标的指针加速档
 
-本插件仅用于 Wayland，不会回退到 `xdotool` 或 X11 插件。
+本插件不绑定显示服务器协议。由于截图走 DRM/KMS、输入走 uinput，同一套工具
+可以在 Wayland（包括 KDE Plasma 和其他合成器）、X11 以及 TTY 控制台上工作，
+不需要 `WAYLAND_DISPLAY`、Wayland 合成器或 `xdotool`。
+
+本项目是 `dsh-wayland-desktop-use` 的通用 Linux 后续版本，工具前缀由
+`wayland_*` 改为 `linux_*`。
 
 ## 兼容性
 
@@ -26,10 +31,10 @@
 `ctx.computerUse` 和 `ctx.skills`。`@deepseek-ai/dsh-computer-use` 由
 DSH 安装包提供，本 bundle 只插入它，不把它钉死为某个版本的插件依赖。
 
-一个部署中同时只能启用一个 computer-use provider。因此不要同时启用
+一个部署中同时只能启用一个 computer-use provider。因此不要同时启用本插件和
 [dsh-x11-desktop-use](https://github.com/Easylife666666/dsh-x11-desktop-use)
-和 `dsh-wayland-desktop-use`。在当前 DSH profile 的插件开关里启用与当前
-会话对应的那一个。
+或旧的 `dsh-wayland-desktop-use`。在当前 DSH profile 的插件开关里只启用一个
+provider。
 
 ## 前置条件
 
@@ -89,23 +94,34 @@ systemctl --user is-active ydotoold.service
 - 本地 checkout：选择这个目录；
 - 已发布的仓库：使用对应的仓库包标识符。
 
-使用当前 Wayland 会话对应的 profile。安装后，插件开关里应当启用本
-provider，同时禁用 X11 桌面操作的 provider。
+安装后，插件开关里应当启用本 provider，同时禁用其他桌面操作 provider
+（例如 `dsh-x11-desktop-use` 或 `dsh-wayland-desktop-use`）。
 
 ## 工具
 
 | 工具 | 用途 |
 | --- | --- |
-| `wayland_environment` | 检查 Wayland 会话、命令、用户组、截图、daemon、屏幕尺寸和 KWin 指针加速 |
-| `wayland_screenshot` | 抓取全屏或屏幕像素区域，返回 PNG 附件 |
-| `wayland_preview` | 裁剪猜测坐标附近区域并画红色准星；不移动指针、不点击 |
-| `wayland_move` | 移动指针到屏幕坐标 |
-| `wayland_click` | 在屏幕坐标点击；按钮 1/2/3，可指定次数 |
-| `wayland_drag` | 按下、分步移动、松开；失败时也会尝试松开 |
-| `wayland_type` | 输入文本 |
-| `wayland_key` | 发送按键或组合键，如 `ctrl+l`、`Return`、`ctrl+shift+s` |
-| `wayland_scroll` | 在当前位置上下滚动 |
-| `wayland_pointer_acceleration` | 仅在用户明确同意后，切换 ydotoold 虚拟鼠标的 flat/adaptive 档 |
+| `linux_environment` | 检查会话类型、命令、用户组、截图、daemon、屏幕尺寸和 KWin 指针加速 |
+| `linux_screenshot` | 抓取全屏或屏幕像素区域，返回 PNG 附件 |
+| `linux_preview` | 裁剪猜测坐标附近区域并画红色准星；不移动指针、不点击 |
+| `linux_move` | 移动指针到屏幕坐标 |
+| `linux_click` | 在屏幕坐标点击；按钮 1/2/3，可指定次数 |
+| `linux_drag` | 按下、分步移动、松开；失败时也会尝试松开 |
+| `linux_type` | 输入文本 |
+| `linux_key` | 发送按键或组合键，如 `ctrl+l`、`Return`、`ctrl+shift+s` |
+| `linux_scroll` | 在当前位置上下滚动 |
+| `linux_pointer_acceleration` | 仅在用户明确同意后，切换 ydotoold 虚拟鼠标的 flat/adaptive 档 |
+
+## 不同会话的行为
+
+- **Wayland**：直接通过 DRM/KMS 抓取画面，不需要 PipeWire 或桌面授权弹窗。
+  非 KDE KWin 的合成器会把指针加速报告为 `unsupported`；预览和输入仍可用。
+- **X11**：截图和输入不依赖 X server。X11 的指针加速和缩放仍可能影响相对
+  定位，需要时先用 `linux_preview` 确认坐标。
+- **TTY**：键盘输入和截图在 DRM 控制台上可用；鼠标操作取决于控制台是否有
+  指针设备，可能没有效果。切换 VT 或改变分辨率后要重新截图。
+- 同一部署只能启用一个 computer-use provider；不要混用 `linux_*` 和
+  `x11_*` 工具。
 
 ## 指针加速与用户同意
 
@@ -113,7 +129,7 @@ provider，同时禁用 X11 桌面操作的 provider。
 要让这个动作保持 1:1，KWin 中的 ydotoold 虚拟鼠标需要使用 `flat`
 加速档。
 
-`wayland_environment` 会报告当前状态：
+`linux_environment` 会报告当前状态：
 
 ```json
 {
@@ -128,23 +144,24 @@ provider，同时禁用 X11 桌面操作的 provider。
 变化并询问用户；只有用户明确同意后，才可以调用：
 
 ```text
-wayland_pointer_acceleration({ "profile": "flat" })
+linux_pointer_acceleration({ "profile": "flat" })
 ```
 
 这个操作只影响 ydotool 的合成输入设备，不影响物理鼠标；KWin 会保存
 该设置。如果用户拒绝，则保持原设置，并提示相对定位可能不够精确。
 
-当前实现只通过 KDE KWin 的 D-Bus 控制加速。其他 Wayland 合成器会报告
-`unsupported`；预览和输入可能仍然可用，但无法自动切换加速。
+当前实现只通过 KDE KWin 的 D-Bus 控制加速。其他 Wayland 合成器、X11 和
+TTY 会话会报告 `unsupported`；预览和输入可能仍然可用，但无法自动切换加速。
 
 ## 限制
 
 - 当前只抓取第一个活动显示。多显示器选择和 HiDPI 缩放尚未实现。
-- 环境检查返回的是所抓取显示的尺寸。技能在第一版中按单屏、1:1 处理；
+- 环境检查返回的是所抓取显示的尺寸。技能按单屏、1:1 处理；
   不要跨布局复用坐标。
 - 绝对指针定位使用 ydotool 的“边缘重置 + 相对移动”，不使用
   `ydotool mousemove --absolute`。
 - 文本输入和键盘行为依赖当前键盘布局；非 ASCII 字符不保证可用。
+- 没有指针设备的 TTY 上，鼠标工具可能没有可见效果。
 - 在 VMware/vmwgfx 虚拟机中，启用 3D 加速可能导致 DRM 抓取得到全黑帧。
   使用前请按 CLI 项目说明处理。
 

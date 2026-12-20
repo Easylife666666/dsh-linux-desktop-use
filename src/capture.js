@@ -47,7 +47,7 @@ function requireFfmpeg() {
  */
 export async function ppmToPng(ppmBuffer, filter, signal) {
   const ffmpeg = requireFfmpeg()
-  const directory = mkdtempSync(path.join(tmpdir(), 'dsh-wayland-desktop-use-'))
+  const directory = mkdtempSync(path.join(tmpdir(), 'dsh-linux-desktop-use-'))
   const inputPath = path.join(directory, 'frame.ppm')
 
   try {

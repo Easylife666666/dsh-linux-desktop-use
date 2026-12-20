@@ -1,21 +1,29 @@
-# Wayland Desktop Use
+# Linux Desktop Use
 
 [中文](README.zh.md)
 
-A DSH plugin for **Wayland** desktop automation. It provides a `wayland_*` tool
-family and a bundled `wayland-desktop-use` skill:
+A DSH plugin for **Linux** desktop and TTY automation. It provides a
+`linux_*` tool family and a bundled `linux-desktop-use` skill:
 
 - screenshots through the companion
   [`drmtap-screenshot`](https://github.com/Easylife666666/drmtap-screenshot)
-  command
+  command, which captures the DRM/KMS framebuffer
 - PNG conversion, crops, and preview crosshairs through FFmpeg
-- keyboard and mouse input through ydotool
-- a read-only wayland preview tool that never moves the pointer or clicks
-- explicit, consent-based switching of KDE's pointer acceleration profile for
-  the ydotoold virtual mouse
+- keyboard and mouse input through ydotool, which injects events at the
+  uinput level
+- a read-only preview tool that never moves the pointer or clicks
+- explicit, consent-based switching of the KDE KWin pointer acceleration
+  profile for the ydotoold virtual mouse
 
-The plugin is Wayland-only. It does not fall back to `xdotool` or the X11
-plugin.
+The plugin is not tied to a display-server protocol. Because capture happens
+at the DRM/KMS level and input is injected through uinput, the same tools work
+on Wayland (including KDE Plasma and other compositors), X11, and TTY
+consoles. It does not need `WAYLAND_DISPLAY`, a Wayland compositor, or
+`xdotool`.
+
+This project is the general-Linux successor to
+`dsh-wayland-desktop-use`; its tools were renamed from `wayland_*` to
+`linux_*`.
 
 ## Compatibility
 
@@ -30,10 +38,10 @@ provided by the DSH installation and is mounted by this bundle without a
 pinned plugin dependency.
 
 Only one computer-use provider can be enabled in a deployment at a time.
-Therefore, do not enable
-[dsh-x11-desktop-use](https://github.com/Easylife666666/dsh-x11-desktop-use) and
-`dsh-wayland-desktop-use` together. Use the plugin switch in the DSH profile
-to enable the provider matching the current session.
+Therefore, do not enable this plugin together with
+[dsh-x11-desktop-use](https://github.com/Easylife666666/dsh-x11-desktop-use)
+or the older `dsh-wayland-desktop-use`. Use the plugin switch in the DSH
+profile to choose exactly one provider.
 
 ## Prerequisites
 
@@ -92,23 +100,39 @@ Open **Plugins** > **Add plugin** in the DSH Web UI and add this bundle:
 - for a local checkout, select this directory;
 - for a published copy, use the repository's package specifier.
 
-Use the profile for the Wayland session. After installation, its plugin switch
-must have this provider enabled and the X11 desktop-use provider disabled.
+After installation, its plugin switch must have this provider enabled and any
+other desktop-use provider (for example `dsh-x11-desktop-use` or
+`dsh-wayland-desktop-use`) disabled.
 
 ## Tools
 
 | Tool | Purpose |
 | --- | --- |
-| `wayland_environment` | Check the Wayland session, commands, groups, capture, daemon, screen size, and KWin pointer acceleration |
-| `wayland_screenshot` | Capture the screen or a screen-pixel region and return a PNG attachment |
-| `wayland_preview` | Crop around a guessed point and draw a red crosshair; no pointer movement or click |
-| `wayland_move` | Move the pointer to a screen coordinate |
-| `wayland_click` | Click at a screen coordinate; button 1/2/3, optional repeat count |
-| `wayland_drag` | Press, move in steps, and release; guarantee a release attempt on failure |
-| `wayland_type` | Type text |
-| `wayland_key` | Send a key or combination such as `ctrl+l`, `Return`, or `ctrl+shift+s` |
-| `wayland_scroll` | Scroll up or down at the current pointer |
-| `wayland_pointer_acceleration` | Switch the ydotoold virtual mouse between flat and adaptive profiles, only after explicit user consent |
+| `linux_environment` | Check the session type, commands, groups, capture, daemon, screen size, and KWin pointer acceleration |
+| `linux_screenshot` | Capture the screen or a screen-pixel region and return a PNG attachment |
+| `linux_preview` | Crop around a guessed point and draw a red crosshair; no pointer movement or click |
+| `linux_move` | Move the pointer to a screen coordinate |
+| `linux_click` | Click at a screen coordinate; button 1/2/3, optional repeat count |
+| `linux_drag` | Press, move in steps, and release; guarantee a release attempt on failure |
+| `linux_type` | Type text |
+| `linux_key` | Send a key or combination such as `ctrl+l`, `Return`, or `ctrl+shift+s` |
+| `linux_scroll` | Scroll up or down at the current pointer |
+| `linux_pointer_acceleration` | Switch the ydotoold virtual mouse between flat and adaptive profiles, only after explicit user consent |
+
+## Session behavior
+
+- **Wayland**: capture uses DRM/KMS directly, so no PipeWire or desktop portal
+  permission prompt is needed. Wayland compositors other than KDE KWin report
+  the pointer acceleration setting as `unsupported`; preview and input still
+  work.
+- **X11**: capture and input are independent of the X server. X11 pointer
+  acceleration and scaling can still affect relative positioning, so verify
+  coordinates with `linux_preview` when needed.
+- **TTY**: keyboard input and screenshots work on the DRM console. Mouse
+  operations depend on whether the console has a pointer device and may have
+  no effect. Re-capture after switching VT or changing resolution.
+- Only one computer-use provider can be active. Do not mix `linux_*` tools with
+  `x11_*` tools in the same deployment.
 
 ## Pointer acceleration and consent
 
@@ -117,7 +141,7 @@ first clamp to the top-left edge, then move by the target offset. For that to
 be 1:1, the ydotoold virtual mouse needs the `flat` acceleration profile in
 KWin.
 
-`wayland_environment` reports the current state:
+`linux_environment` reports the current state:
 
 ```json
 {
@@ -133,7 +157,7 @@ skill instructs the agent to explain the change and ask the user first. Only
 after the user explicitly agrees may the agent call:
 
 ```text
-wayland_pointer_acceleration({ "profile": "flat" })
+linux_pointer_acceleration({ "profile": "flat" })
 ```
 
 This changes only the synthetic ydotool input device, not physical mice. KWin
@@ -141,19 +165,21 @@ persists the setting. If the user declines, the setting is left unchanged and
 the agent should warn that relative positioning may be less precise.
 
 The current implementation controls acceleration only through KDE KWin's D-Bus
-interface. Other Wayland compositors will report `unsupported`; preview and
-input may still work, but no automatic acceleration change is available there.
+interface. Other Wayland compositors, X11, and TTY sessions will report
+`unsupported`; preview and input may still work, but no automatic acceleration
+change is available there.
 
 ## Limits
 
 - Only the first active display is captured. Multi-monitor selection and
   HiDPI/scale conversion are not implemented in this version.
-- `wayland_environment` reports the captured display size. The skill assumes a
+- `linux_environment` reports the captured display size. The skill assumes a
   single screen at 1:1 scale; do not reuse coordinates across layouts.
 - Absolute pointer positioning uses ydotool's relative movement after an edge
   reset. `ydotool mousemove --absolute` is not used.
 - Text input and keyboard behavior depend on the active keyboard layout.
   Non-ASCII text is not guaranteed.
+- On a TTY without a pointer device, mouse tools may have no visible effect.
 - On a VMware/vmwgfx guest, an enabled 3D acceleration path can make DRM
   capture return a black frame. Configure libdrmtap/VMware as described by the
   CLI project before using this plugin.

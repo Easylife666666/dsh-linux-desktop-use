@@ -32,9 +32,9 @@ export function delay(ms) {
 }
 
 /**
- * Run one executable without a shell. Unlike the X11 plugin this runner does
- * not inject DISPLAY: Wayland capture and ydotool must inherit the process's
- * real session environment.
+ * Run one executable without a shell. This runner does not inject DISPLAY or
+ * WAYLAND_DISPLAY: DRM capture and ydotool must inherit the process's real
+ * session environment so they work on Wayland, X11, and TTY sessions alike.
  */
 export function runFile(bin, args, {
   signal,

@@ -6,21 +6,6 @@ function errorText(cause) {
   return cause instanceof Error ? cause.message : String(cause)
 }
 
-export function isWaylandSession(env = process.env) {
-  const sessionType = env.XDG_SESSION_TYPE ?? ''
-  const waylandDisplay = env.WAYLAND_DISPLAY ?? ''
-  return sessionType === 'wayland' || (sessionType === '' && waylandDisplay !== '')
-}
-
-export function assertWaylandSession() {
-  if (!isWaylandSession()) {
-    const sessionType = process.env.XDG_SESSION_TYPE ?? ''
-    throw new Error(
-      `this is the Wayland desktop plugin, but the current session is ${sessionType || 'unknown'}; use the X11 plugin in an X11 session`,
-    )
-  }
-}
-
 async function readGroups(signal) {
   const id = findExecutable('id')
   if (id === '') return ''
@@ -36,16 +21,12 @@ export async function environmentInfo(ctx, signal) {
   const sessionType = process.env.XDG_SESSION_TYPE ?? ''
   const waylandDisplay = process.env.WAYLAND_DISPLAY ?? ''
   const display = process.env.DISPLAY ?? ''
-  const isWayland = isWaylandSession()
 
   const screenshotCli = findExecutable('drmtap-screenshot')
   const ydotool = findExecutable('ydotool')
   const ffmpeg = findExecutable('ffmpeg')
   const errors = []
 
-  if (!isWayland) {
-    errors.push(`expected a Wayland session (XDG_SESSION_TYPE=${sessionType || 'unset'}, WAYLAND_DISPLAY=${waylandDisplay || 'unset'})`)
-  }
   if (screenshotCli === '') {
     errors.push('drmtap-screenshot not found on PATH; install the drmtap-screenshot CLI first')
   }
@@ -81,8 +62,7 @@ export async function environmentInfo(ctx, signal) {
   const groups = await readGroups(signal)
   const pointerAcceleration = await queryPointerAcceleration(signal)
 
-  const ok = isWayland
-    && screenshotCli !== ''
+  const ok = screenshotCli !== ''
     && ydotool !== ''
     && ffmpeg !== ''
     && screenWidth > 0

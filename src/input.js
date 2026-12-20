@@ -24,7 +24,8 @@ async function ydotool(args, { signal, timeoutMs = MOVE_TIMEOUT_MS } = {}) {
 
 async function homePointer(signal) {
   // ydotool's own absolute mode does not compose correctly under KWin. Sending
-  // the edge clamp and the target as separate invocations is reliable.
+  // the edge clamp and the target as separate invocations is reliable there,
+  // and it keeps positioning protocol-independent on X11 and TTY as well.
   await ydotool(['mousemove', '--', '-2147483648', '-2147483648'], { signal })
   await delay(HOME_DELAY_MS)
 }
