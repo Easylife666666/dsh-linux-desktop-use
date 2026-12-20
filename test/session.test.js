@@ -10,6 +10,7 @@ import {
   resolveActiveSession,
   selectActiveSession,
 } from '../src/session.js'
+import { queryPointerAcceleration } from '../src/acceleration.js'
 
 let binDir
 let runtimeDir
@@ -43,6 +44,7 @@ if [ "$1" = "list-sessions" ]; then
   printf ' 9 1000 easylife seat0 9957 user    -    no -\\n'
   printf ' 6 1000 easylife seat0 9011 user    tty2 no -\\n'
   printf ' 14 1000 easylife seat0 14000 user    tty8 no -\\n'
+  printf ' c7 106 lightdm seat0 18128 greeter - no -\\n'
   exit 0
 fi
 if [ "$1" = "show-session" ]; then
@@ -58,6 +60,9 @@ if [ "$1" = "show-session" ]; then
       ;;
     14)
       printf 'Id=14\\nUser=1000\\nName=easylife\\nVTNr=8\\nSeat=seat0\\nDisplay=:0\\nRemote=no\\nType=wayland\\nClass=user\\nActive=no\\nState=online\\n'
+      ;;
+    c7)
+      printf 'Id=c7\\nUser=106\\nName=lightdm\\nVTNr=9\\nSeat=seat0\\nDisplay=:1\\nRemote=no\\nType=x11\\nClass=greeter\\nActive=yes\\nState=active\\n'
       ;;
     *)
       exit 1
@@ -169,6 +174,23 @@ exit 1
     })
     assert.equal(session.sessionType, 'x11')
     assert.equal(session.sameUser, false)
+  })
+
+  it('detects an X11 greeter with an alphanumeric session id', async () => {
+    const session = await resolveActiveSession(undefined, {
+      uid: 1000,
+      readActiveVt: () => 'tty9',
+    })
+    assert.equal(session.sessionType, 'x11')
+    assert.equal(session.display, ':1')
+    assert.equal(session.waylandDisplay, '')
+    assert.equal(session.sameUser, false)
+    assert.equal(session.sessionId, 'c7')
+    assert.equal(session.source, 'logind')
+
+    const acceleration = await queryPointerAcceleration(undefined, session)
+    assert.equal(acceleration.state, 'unsupported')
+    assert.match(acceleration.error, /another user/)
   })
 
   it('falls back to the process environment without loginctl', async () => {

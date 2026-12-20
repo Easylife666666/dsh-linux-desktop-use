@@ -42,7 +42,7 @@ function parseSessionIds(output) {
   const ids = []
   for (const line of String(output).split(/\r?\n/)) {
     const first = line.trim().split(/\s+/)[0]
-    if (/^\d+$/.test(first)) ids.push(first)
+    if (/^[A-Za-z0-9]+$/.test(first)) ids.push(first)
   }
   return ids
 }
