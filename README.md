@@ -1,5 +1,8 @@
 # Linux 桌面操作
 
+> [!Note]
+> DSH Computer Use for Linux  Wayland, X11 and TTY
+
 [English](README.en.md)
 
 一个用于操作 **Linux 桌面和 TTY 控制台** 的 DSH 插件。它通过
